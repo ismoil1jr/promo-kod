@@ -1,0 +1,35 @@
+.
+
+📌 Django Cheat Sheet
+ORM: Python obyektlari orqali DB bilan ishlash.
+
+makemigrations vs migrate:
+
+makemigrations → o‘zgarishlar migration fayliga
+
+migrate → DB’da qo‘llash
+
+Middleware: Request/Response o‘rtasida ishlaydigan qatlam.
+
+CSRF: {% csrf_token %} orqali himoya, @csrf_exempt o‘chiradi.
+
+Signals: Hodisa sodir bo‘lganda avtomatik kod ishga tushirish.
+
+select_related / prefetch_related:
+
+select_related → ForeignKey, JOIN bilan bitta query
+
+prefetch_related → ManyToMany, alohida query
+
+DRF permission: IsAuthenticated, IsAdminUser, custom rules.
+
+Caching: cache.set(), cache.get(), Redis yoki memory.
+
+Celery + Redis: Asinxron vazifa (email, SMS), Redis — broker/cache.
+
+POST vs PUT:
+
+POST → yangi obyekt
+
+PUT → mavjud obyektni to‘liq yangilash
+

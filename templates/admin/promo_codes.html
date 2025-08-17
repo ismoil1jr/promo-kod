@@ -1,0 +1,1085 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<div class="modern-card">
+    <div class="card-header">
+        <h2>
+            <i class="fas fa-ticket-alt"></i>
+            {{ title }}
+        </h2>
+        <div class="header-actions">
+            <a href="/api/admin/bulk-upload/" class="modern-btn btn-primary">
+                <i class="fas fa-upload"></i>
+                Ommaviy Yuklash
+            </a>
+            <a href="/api/admin/promo-codes/export/" class="modern-btn btn-outline">
+                <i class="fas fa-download"></i>
+                CSV Eksport
+            </a>
+        </div>
+    </div>
+    
+    <!-- Filtrlar -->
+    <div class="filters-section">
+        <form method="get" class="filters-form">
+            <div class="filter-group">
+                <input type="text" name="search" placeholder="Kod qidirish..." value="{{ request.GET.search }}" class="form-input">
+            </div>
+            <div class="filter-group">
+                <select name="status" class="form-select">
+                    <option value="">Barcha holatlar</option>
+                    <option value="active" {% if request.GET.status == 'active' %}selected{% endif %}>Faol</option>
+                    <option value="used" {% if request.GET.status == 'used' %}selected{% endif %}>Ishlatilgan</option>
+                    <option value="expired" {% if request.GET.status == 'expired' %}selected{% endif %}>Muddati tugagan</option>
+                    <option value="disabled" {% if request.GET.status == 'disabled' %}selected{% endif %}>O'chirilgan</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <input type="date" name="date" value="{{ request.GET.date }}" class="form-input">
+            </div>
+            <div class="filter-group">
+                <button type="submit" class="modern-btn btn-secondary">
+                    <i class="fas fa-search"></i>
+                    Qidirish
+                </button>
+                <a href="/api/admin/promo-codes/" class="modern-btn btn-outline">
+                    <i class="fas fa-times"></i>
+                    Tozalash
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Yangi kod qo'shish formi -->
+    <div class="add-code-section">
+        <form method="post" id="addCodeForm" class="add-code-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="add">
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <input type="text" name="code" placeholder="Promo kod" required class="form-input" maxlength="50">
+                </div>
+                <div class="form-group">
+                    <select name="status" class="form-select">
+                        <option value="active">Faol</option>
+                        <option value="disabled">O'chirilgan</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <input type="date" name="expires_at" class="form-input" placeholder="Tugash sanasi">
+                </div>
+                <div class="form-group">
+                    <input type="text" name="description" placeholder="Tavsif" class="form-input">
+                </div>
+                <div class="form-group">
+                    <button type="submit" class="modern-btn btn-success">
+                        <i class="fas fa-plus"></i>
+                        Qo'shish
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Kodlar jadvali -->
+    <div class="table-container">
+        {% if promo_codes %}
+        <table class="modern-table">
+            <thead>
+                <tr>
+                    <th>
+                        <input type="checkbox" id="selectAll" class="form-checkbox">
+                    </th>
+                    <th>Kod</th>
+                    <th>Holat</th>
+                    <th>Yaratilgan</th>
+                    <th>Tugash</th>
+                    <th>Ishlatgan</th>
+                    <th>Telefon</th>
+                    <th>Tavsif</th>
+                    <th>Amallar</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for code in promo_codes %}
+                <tr>
+                    <td>
+                        <input type="checkbox" name="selected_codes" value="{{ code.id }}" class="form-checkbox code-checkbox">
+                    </td>
+                    <td>
+                        <span class="code-text">{{ code.code }}</span>
+                    </td>
+                    <td>
+                        <span class="status-badge status-{{ code.status }}">
+                            {% if code.status == 'active' %}
+                                <i class="fas fa-check-circle"></i> Faol
+                            {% elif code.status == 'used' %}
+                                <i class="fas fa-times-circle"></i> Ishlatilgan
+                            {% elif code.status == 'expired' %}
+                                <i class="fas fa-clock"></i> Muddati tugagan
+                            {% else %}
+                                <i class="fas fa-ban"></i> O'chirilgan
+                            {% endif %}
+                        </span>
+                    </td>
+                    <td>{{ code.created_at|date:"d.m.Y H:i" }}</td>
+                    <td>
+                        {% if code.expires_at %}
+                            {{ code.expires_at|date:"d.m.Y" }}
+                        {% else %}
+                            <span class="text-muted">Muddatsiz</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if code.used_at %}
+                            {{ code.used_at|date:"d.m.Y H:i" }}
+                        {% else %}
+                            <span class="text-muted">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if code.used_by %}
+                            <span class="phone-number">{{ code.used_by }}</span>
+                        {% else %}
+                            <span class="text-muted">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if code.description %}
+                            <span class="description" title="{{ code.description }}">
+                                {{ code.description|truncatechars:30 }}
+                            </span>
+                        {% else %}
+                            <span class="text-muted">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="action-buttons">
+                            <button onclick="editCode({{ code.id }}, '{{ code.code }}', '{{ code.status }}', '{{ code.expires_at|date:"Y-m-d"|default:"" }}', '{{ code.description|default:"" }}')" 
+                                    class="btn-action btn-edit" title="Tahrirlash">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button onclick="deleteCode({{ code.id }}, '{{ code.code }}')" 
+                                    class="btn-action btn-delete" title="O'chirish">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        
+        <!-- Bulk actions -->
+        <div class="bulk-actions" id="bulkActions" style="display: none;">
+            <div class="bulk-actions-content">
+                <span id="selectedCount">0</span> ta kod tanlandi
+                <button onclick="bulkDelete()" class="modern-btn btn-danger">
+                    <i class="fas fa-trash"></i>
+                    Tanlanganlarni o'chirish
+                </button>
+                <button onclick="clearSelection()" class="modern-btn btn-outline">
+                    <i class="fas fa-times"></i>
+                    Tanlovni bekor qilish
+                </button>
+            </div>
+        </div>
+
+        <!-- Pagination -->
+        {% if is_paginated %}
+        <div class="pagination-container">
+            <div class="pagination">
+                {% if page_obj.has_previous %}
+                    <a href="?page=1{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.date %}&date={{ request.GET.date }}{% endif %}" class="page-link">
+                        <i class="fas fa-angle-double-left"></i>
+                    </a>
+                    <a href="?page={{ page_obj.previous_page_number }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.date %}&date={{ request.GET.date }}{% endif %}" class="page-link">
+                        <i class="fas fa-angle-left"></i>
+                    </a>
+                {% endif %}
+
+                <span class="page-info">
+                    {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} sahifa
+                    ({{ page_obj.paginator.count }} ta kod)
+                </span>
+
+                {% if page_obj.has_next %}
+                    <a href="?page={{ page_obj.next_page_number }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.date %}&date={{ request.GET.date }}{% endif %}" class="page-link">
+                        <i class="fas fa-angle-right"></i>
+                    </a>
+                    <a href="?page={{ page_obj.paginator.num_pages }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.date %}&date={{ request.GET.date }}{% endif %}" class="page-link">
+                        <i class="fas fa-angle-double-right"></i>
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-icon">
+                <i class="fas fa-ticket-alt"></i>
+            </div>
+            <h3>Promo kodlar topilmadi</h3>
+            <p>Hozircha hech qanday promo kod yo'q. Yangi kod qo'shish uchun yuqoridagi formadan foydalaning.</p>
+            <a href="/api/admin/bulk-upload/" class="modern-btn btn-primary">
+                <i class="fas fa-upload"></i>
+                Ommaviy Yuklash
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Edit Modal -->
+<div id="editModal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Promo Kodni Tahrirlash</h3>
+            <button onclick="closeEditModal()" class="modal-close">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <form id="editForm">
+            <div class="modal-body">
+                <input type="hidden" id="editCodeId">
+                
+                <div class="form-group">
+                    <label>Promo Kod</label>
+                    <input type="text" id="editCodeValue" class="form-input" required maxlength="50">
+                </div>
+                
+                <div class="form-group">
+                    <label>Holat</label>
+                    <select id="editStatus" class="form-select">
+                        <option value="active">Faol</option>
+                        <option value="disabled">O'chirilgan</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label>Tugash Sanasi</label>
+                    <input type="date" id="editExpiresAt" class="form-input">
+                </div>
+                
+                <div class="form-group">
+                    <label>Tavsif</label>
+                    <input type="text" id="editDescription" class="form-input">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" onclick="closeEditModal()" class="modern-btn btn-outline">
+                    Bekor qilish
+                </button>
+                <button type="submit" class="modern-btn btn-primary">
+                    <i class="fas fa-save"></i>
+                    Saqlash
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Cleanup Modal -->
+<div id="cleanupModal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Muddati Tugagan Kodlarni Tozalash</h3>
+            <button onclick="closeCleanupModal()" class="modal-close">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            <p>Muddati tugagan barcha kodlar o'chiriladi. Bu amalni bekor qilib bo'lmaydi.</p>
+            <p><strong>Davom etishni xohlaysizmi?</strong></p>
+        </div>
+        <div class="modal-footer">
+            <button onclick="closeCleanupModal()" class="modern-btn btn-outline">
+                Bekor qilish
+            </button>
+            <button onclick="confirmCleanup()" class="modern-btn btn-danger">
+                <i class="fas fa-trash"></i>
+                Ha, tozalash
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+// Global variables
+let selectedCodes = [];
+
+// DOM ready
+document.addEventListener('DOMContentLoaded', function() {
+    initializeEventListeners();
+    updateBulkActions();
+});
+
+function initializeEventListeners() {
+    // Select all checkbox
+    document.getElementById('selectAll').addEventListener('change', function() {
+        const checkboxes = document.querySelectorAll('.code-checkbox');
+        checkboxes.forEach(checkbox => {
+            checkbox.checked = this.checked;
+        });
+        updateSelectedCodes();
+    });
+
+    // Individual checkboxes
+    document.querySelectorAll('.code-checkbox').forEach(checkbox => {
+        checkbox.addEventListener('change', updateSelectedCodes);
+    });
+
+    // Edit form submission
+    document.getElementById('editForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        submitEdit();
+    });
+
+    // Add form enhancement
+    document.getElementById('addCodeForm').addEventListener('submit', function(e) {
+        const codeInput = this.querySelector('input[name="code"]');
+        codeInput.value = codeInput.value.toUpperCase().trim();
+    });
+}
+
+function updateSelectedCodes() {
+    selectedCodes = [];
+    document.querySelectorAll('.code-checkbox:checked').forEach(checkbox => {
+        selectedCodes.push(parseInt(checkbox.value));
+    });
+    
+    updateBulkActions();
+    updateSelectAllState();
+}
+
+function updateBulkActions() {
+    const bulkActions = document.getElementById('bulkActions');
+    const selectedCount = document.getElementById('selectedCount');
+    
+    if (selectedCodes.length > 0) {
+        bulkActions.style.display = 'block';
+        selectedCount.textContent = selectedCodes.length;
+    } else {
+        bulkActions.style.display = 'none';
+    }
+}
+
+function updateSelectAllState() {
+    const selectAll = document.getElementById('selectAll');
+    const checkboxes = document.querySelectorAll('.code-checkbox');
+    const checkedBoxes = document.querySelectorAll('.code-checkbox:checked');
+    
+    if (checkedBoxes.length === 0) {
+        selectAll.indeterminate = false;
+        selectAll.checked = false;
+    } else if (checkedBoxes.length === checkboxes.length) {
+        selectAll.indeterminate = false;
+        selectAll.checked = true;
+    } else {
+        selectAll.indeterminate = true;
+        selectAll.checked = false;
+    }
+}
+
+function clearSelection() {
+    document.querySelectorAll('.code-checkbox').forEach(checkbox => {
+        checkbox.checked = false;
+    });
+    document.getElementById('selectAll').checked = false;
+    updateSelectedCodes();
+}
+
+// Edit functions
+function editCode(id, code, status, expiresAt, description) {
+    document.getElementById('editCodeId').value = id;
+    document.getElementById('editCodeValue').value = code;
+    document.getElementById('editStatus').value = status;
+    document.getElementById('editExpiresAt').value = expiresAt;
+    document.getElementById('editDescription').value = description;
+    
+    document.getElementById('editModal').style.display = 'block';
+}
+
+function closeEditModal() {
+    document.getElementById('editModal').style.display = 'none';
+}
+
+function submitEdit() {
+    const formData = {
+        action: 'edit',
+        code_id: document.getElementById('editCodeId').value,
+        code: document.getElementById('editCodeValue').value.toUpperCase().trim(),
+        status: document.getElementById('editStatus').value,
+        expires_at: document.getElementById('editExpiresAt').value,
+        description: document.getElementById('editDescription').value
+    };
+
+    fetch('/api/admin/promo-codes/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify(formData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showNotification(data.message, 'success');
+            closeEditModal();
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            showNotification(data.message, 'error');
+        }
+    })
+    .catch(error => {
+        showNotification('Xatolik yuz berdi: ' + error.message, 'error');
+    });
+}
+
+// Delete functions
+function deleteCode(id, code) {
+    if (confirm(`"${code}" kodini o'chirishni tasdiqlaysizmi?`)) {
+        const formData = {
+            action: 'delete',
+            code_id: id
+        };
+
+        fetch('/api/admin/promo-codes/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify(formData)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showNotification(data.message, 'success');
+                setTimeout(() => location.reload(), 1000);
+            } else {
+                showNotification(data.message, 'error');
+            }
+        })
+        .catch(error => {
+            showNotification('Xatolik yuz berdi: ' + error.message, 'error');
+        });
+    }
+}
+
+function bulkDelete() {
+    if (selectedCodes.length === 0) {
+        showNotification('Hech qanday kod tanlanmagan!', 'warning');
+        return;
+    }
+
+    if (confirm(`${selectedCodes.length} ta kodni o'chirishni tasdiqlaysizmi?`)) {
+        const formData = {
+            action: 'bulk_delete',
+            code_ids: selectedCodes
+        };
+
+        fetch('/api/admin/promo-codes/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify(formData)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showNotification(data.message, 'success');
+                setTimeout(() => location.reload(), 1000);
+            } else {
+                showNotification(data.message, 'error');
+            }
+        })
+        .catch(error => {
+            showNotification('Xatolik yuz berdi: ' + error.message, 'error');
+        });
+    }
+}
+
+// Cleanup functions
+function showCleanupModal() {
+    document.getElementById('cleanupModal').style.display = 'block';
+}
+
+function closeCleanupModal() {
+    document.getElementById('cleanupModal').style.display = 'none';
+}
+
+function confirmCleanup() {
+    const formData = {
+        action: 'cleanup_expired'
+    };
+
+    fetch('/api/admin/promo-codes/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify(formData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showNotification(data.message, 'success');
+            closeCleanupModal();
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            showNotification(data.message, 'error');
+        }
+    })
+    .catch(error => {
+        showNotification('Xatolik yuz berdi: ' + error.message, 'error');
+    });
+}
+
+// Utility functions
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+function showNotification(message, type = 'info') {
+    // Create notification element
+    const notification = document.createElement('div');
+    notification.className = `notification notification-${type}`;
+    notification.innerHTML = `
+        <div class="notification-content">
+            <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : type === 'warning' ? 'exclamation-triangle' : 'info-circle'}"></i>
+            <span>${message}</span>
+        </div>
+        <button onclick="this.parentElement.remove()" class="notification-close">
+            <i class="fas fa-times"></i>
+        </button>
+    `;
+    
+    // Add to page
+    document.body.appendChild(notification);
+    
+    // Auto remove after 5 seconds
+    setTimeout(() => {
+        if (notification.parentElement) {
+            notification.remove();
+        }
+    }, 5000);
+}
+
+// Auto-refresh every 30 seconds
+setInterval(() => {
+    if (selectedCodes.length === 0) {
+        location.reload();
+    }
+}, 30000);
+</script>
+
+<style>
+.modern-card {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    margin-bottom: 2rem;
+}
+
+.card-header {
+    padding: 1.5rem;
+    border-bottom: 1px solid #e5e7eb;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.card-header h2 {
+    margin: 0;
+    color: #1f2937;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.header-actions {
+    display: flex;
+    gap: 0.75rem;
+}
+
+.filters-section {
+    padding: 1.5rem;
+    border-bottom: 1px solid #e5e7eb;
+    background: #f9fafb;
+}
+
+.filters-form {
+    display: flex;
+    gap: 1rem;
+    align-items: end;
+    flex-wrap: wrap;
+}
+
+.filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.add-code-section {
+    padding: 1.5rem;
+    border-bottom: 1px solid #e5e7eb;
+    background: #f0f9ff;
+}
+
+.add-code-form .form-row {
+    display: flex;
+    gap: 1rem;
+    align-items: end;
+    flex-wrap: wrap;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.form-input, .form-select {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 0.875rem;
+}
+
+.form-input:focus, .form-select:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.modern-btn {
+    padding: 0.5rem 1rem;
+    border: none;
+    border-radius: 6px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    text-decoration: none;
+    transition: all 0.2s;
+}
+
+.btn-primary {
+    background: #3b82f6;
+    color: white;
+}
+
+.btn-primary:hover {
+    background: #2563eb;
+}
+
+.btn-secondary {
+    background: #6b7280;
+    color: white;
+}
+
+.btn-secondary:hover {
+    background: #4b5563;
+}
+
+.btn-success {
+    background: #10b981;
+    color: white;
+}
+
+.btn-success:hover {
+    background: #059669;
+}
+
+.btn-danger {
+    background: #ef4444;
+    color: white;
+}
+
+.btn-danger:hover {
+    background: #dc2626;
+}
+
+.btn-outline {
+    background: transparent;
+    color: #6b7280;
+    border: 1px solid #d1d5db;
+}
+
+.btn-outline:hover {
+    background: #f9fafb;
+    color: #374151;
+}
+
+.table-container {
+    padding: 1.5rem;
+}
+
+.modern-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+}
+
+.modern-table th,
+.modern-table td {
+    padding: 0.75rem;
+    text-align: left;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.modern-table th {
+    background: #f9fafb;
+    font-weight: 600;
+    color: #374151;
+}
+
+.modern-table tbody tr:hover {
+    background: #f9fafb;
+}
+
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.status-active {
+    background: #d1fae5;
+    color: #065f46;
+}
+
+.status-used {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.status-expired {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.status-disabled {
+    background: #f3f4f6;
+    color: #6b7280;
+}
+
+.code-text {
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    font-weight: 600;
+    color: #1f2937;
+}
+
+.phone-number {
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    color: #3b82f6;
+}
+
+.text-muted {
+    color: #6b7280;
+}
+
+.action-buttons {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.btn-action {
+    padding: 0.25rem;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    transition: all 0.2s;
+}
+
+.btn-edit {
+    background: #3b82f6;
+    color: white;
+}
+
+.btn-edit:hover {
+    background: #2563eb;
+}
+
+.btn-delete {
+    background: #ef4444;
+    color: white;
+}
+
+.btn-delete:hover {
+    background: #dc2626;
+}
+
+.bulk-actions {
+    margin-top: 1rem;
+    padding: 1rem;
+    background: #f0f9ff;
+    border-radius: 8px;
+    border: 1px solid #bfdbfe;
+}
+
+.bulk-actions-content {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    font-size: 0.875rem;
+    color: #1e40af;
+}
+
+.pagination-container {
+    margin-top: 2rem;
+    display: flex;
+    justify-content: center;
+}
+
+.pagination {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.page-link {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    color: #374151;
+    text-decoration: none;
+    transition: all 0.2s;
+}
+
+.page-link:hover {
+    background: #f9fafb;
+    border-color: #9ca3af;
+}
+
+.page-info {
+    padding: 0.5rem 1rem;
+    color: #6b7280;
+    font-size: 0.875rem;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 3rem 1rem;
+    color: #6b7280;
+}
+
+.empty-icon {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    opacity: 0.5;
+}
+
+.empty-state h3 {
+    margin: 0 0 0.5rem 0;
+    color: #374151;
+}
+
+.empty-state p {
+    margin: 0 0 1.5rem 0;
+}
+
+.modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.modal-content {
+    background: white;
+    border-radius: 12px;
+    width: 90%;
+    max-width: 500px;
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+.modal-header {
+    padding: 1.5rem;
+    border-bottom: 1px solid #e5e7eb;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.modal-header h3 {
+    margin: 0;
+    color: #1f2937;
+}
+
+.modal-close {
+    background: none;
+    border: none;
+    font-size: 1.25rem;
+    cursor: pointer;
+    color: #6b7280;
+    padding: 0.25rem;
+}
+
+.modal-close:hover {
+    color: #374151;
+}
+
+.modal-body {
+    padding: 1.5rem;
+}
+
+.modal-body .form-group {
+    margin-bottom: 1rem;
+}
+
+.modal-body label {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-weight: 500;
+    color: #374151;
+}
+
+.modal-footer {
+    padding: 1.5rem;
+    border-top: 1px solid #e5e7eb;
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+}
+
+.notification {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 1100;
+    min-width: 300px;
+    max-width: 500px;
+    padding: 1rem;
+    border-radius: 8px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    animation: slideIn 0.3s ease-out;
+}
+
+.notification-success {
+    background: #d1fae5;
+    border: 1px solid #a7f3d0;
+    color: #065f46;
+}
+
+.notification-error {
+    background: #fee2e2;
+    border: 1px solid #fca5a5;
+    color: #991b1b;
+}
+
+.notification-warning {
+    background: #fef3c7;
+    border: 1px solid #fcd34d;
+    color: #92400e;
+}
+
+.notification-info {
+    background: #dbeafe;
+    border: 1px solid #93c5fd;
+    color: #1e40af;
+}
+
+.notification-content {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.notification-close {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: inherit;
+    opacity: 0.7;
+    padding: 0.25rem;
+}
+
+.notification-close:hover {
+    opacity: 1;
+}
+
+@keyframes slideIn {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+@media (max-width: 768px) {
+    .filters-form {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .add-code-form .form-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .header-actions {
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+    
+    .modern-table {
+        font-size: 0.75rem;
+    }
+    
+    .modern-table th,
+    .modern-table td {
+        padding: 0.5rem;
+    }
+    
+    .bulk-actions-content {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.75rem;
+    }
+}
+</style>
+{% endblock %}

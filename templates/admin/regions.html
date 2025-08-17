@@ -1,0 +1,134 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block title %}Viloyatlar Statistikasi | {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title"><i class="fas fa-map-marked-alt"></i> Viloyatlar Statistikasi</h1>
+    <p class="page-subtitle">Foydalanuvchilarning viloyatlar bo'yicha taqsimoti</p>
+</div>
+
+<div class="modern-card">
+    <div class="card-header">
+        <h3><i class="fas fa-chart-pie"></i> Umumiy Ko'rsatkichlar</h3>
+    </div>
+    <div class="card-body">
+        <div class="modern-grid grid-4">
+            {% for region in regions_stats %}
+            <div class="stat-card" style="border-left-color: var(--primary);">
+                <div class="stat-label" style="color: var(--text-primary); font-weight: 600;">{{ region.region|default:"Noma'lum" }}</div>
+                <div class="stat-number" style="color: var(--primary);">{{ region.total }}</div>
+                <div class="stat-details" style="font-size: 0.8rem; color: var(--text-secondary);">
+                    <span style="color: var(--success);"><i class="fas fa-check"></i> {{ region.successful }}</span> |
+                    <span style="color: var(--danger);"><i class="fas fa-times"></i> {{ region.failed }}</span> |
+                    <span style="color: var(--info);"><i class="fas fa-percentage"></i> {{ region.success_rate }}%</span>
+                </div>
+            </div>
+            {% empty %}
+            <div style="grid-column: 1 / -1; text-align: center; padding: 3rem; color: var(--text-muted);">
+                <i class="fas fa-inbox" style="font-size: 3rem; margin-bottom: 1rem;"></i>
+                <p>Hozircha viloyatlar bo'yicha ma'lumotlar mavjud emas.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<div class="modern-card" style="margin-top: var(--space-xl);">
+    <div class="card-header">
+        <h3><i class="fas fa-table"></i> Batafsil Jadval</h3>
+    </div>
+    <div class="card-body" style="padding: 0;">
+        <div style="overflow-x: auto;">
+            <table class="modern-table" style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr>
+                        <th><i class="fas fa-map-marker-alt"></i> Viloyat</th>
+                        <th><i class="fas fa-sms"></i> Jami Urinishlar</th>
+                        <th><i class="fas fa-check-circle"></i> Muvaffaqiyatli</th>
+                        <th><i class="fas fa-times-circle"></i> Muvaffaqiyatsiz</th>
+                        <th><i class="fas fa-percentage"></i> Muvaffaqiyat %</th>
+                        <th><i class="fas fa-users"></i> Noyob Foydalanuvchilar</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for region in regions_detailed %}
+                    <tr>
+                        <td style="font-weight: 600;">{{ region.region|default:"Noma'lum" }}</td>
+                        <td>{{ region.total }}</td>
+                        <td style="color: var(--success);">{{ region.successful }}</td>
+                        <td style="color: var(--danger);">{{ region.failed }}</td>
+                        <td>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <div style="width: 80px; height: 8px; background-color: var(--gray-200); border-radius: 4px; overflow: hidden;">
+                                    <div style="width: {{ region.success_rate }}%; height: 100%; background-color: {% if region.success_rate > 70 %}var(--success){% elif region.success_rate > 40 %}var(--warning){% else %}var(--danger){% endif %};"></div>
+                                </div>
+                                <span>{{ region.success_rate }}%</span>
+                            </div>
+                        </td>
+                        <td>{{ region.unique_users }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" style="text-align: center; padding: 3rem; color: var(--text-muted);">
+                            <i class="fas fa-database" style="font-size: 2rem; margin-bottom: 1rem;"></i>
+                            <p>Jadval uchun ma'lumotlar topilmadi.</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<style>
+.stat-card {
+    background: var(--bg-primary);
+    border-radius: var(--radius-lg);
+    padding: var(--space-lg);
+    border: 1px solid var(--gray-200);
+    box-shadow: var(--shadow-sm);
+    transition: var(--transition);
+}
+.stat-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-md);
+}
+.stat-label {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    margin-bottom: var(--space-sm);
+}
+.stat-number {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: var(--space-sm);
+}
+.stat-details {
+    font-size: 0.875rem;
+    color: var(--text-muted);
+}
+.modern-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+.modern-table th, .modern-table td {
+    padding: var(--space-lg);
+    text-align: left;
+    border-bottom: 1px solid var(--gray-200);
+}
+.modern-table th {
+    background-color: var(--gray-50);
+    font-weight: 600;
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+.modern-table tbody tr:hover {
+    background-color: var(--primary-50);
+}
+</style>
+{% endblock %}

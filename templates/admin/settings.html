@@ -1,0 +1,517 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<div class="modern-card">
+    <div class="card-header">
+        <h2>
+            <i class="fas fa-cogs"></i>
+            Tizim Sozlamalari
+        </h2>
+        <p style="margin: 0.5rem 0 0 0; color: var(--text-muted); font-size: 0.9rem;">
+            SMS promo bot tizimining barcha sozlamalarini boshqaring
+        </p>
+    </div>
+    <div class="card-body">
+        <!-- SMS Sozlamalari -->
+        <div class="modern-card" style="margin-bottom: 2rem;">
+            <div class="card-header">
+                <h3 style="margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="fas fa-sms"></i>
+                    SMS Sozlamalari
+                </h3>
+            </div>
+            <div class="card-body">
+                <form method="post" id="smsSettingsForm">
+                    {% csrf_token %}
+                    <input type="hidden" name="form_type" value="sms_settings">
+                    
+                    <div class="form-group">
+                        <label for="sms_api_url" class="form-label">
+                            <i class="fas fa-link"></i> API URL
+                        </label>
+                        <input type="url" 
+                               id="sms_api_url" 
+                               name="sms_api_url" 
+                               value="{{ sms_settings.api_url }}"
+                               class="form-input"
+                               placeholder="https://api.sms.uz/api/v1/send">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="sms_api_token" class="form-label">
+                            <i class="fas fa-key"></i> API Token
+                        </label>
+                        <div style="position: relative;">
+                            <input type="password" 
+                                   id="sms_api_token" 
+                                   name="sms_api_token" 
+                                   value="{{ sms_settings.api_token }}"
+                                   class="form-input"
+                                   placeholder="API tokeningizni kiriting">
+                            <button type="button" onclick="togglePassword('sms_api_token')" 
+                                    style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer;">
+                                <i class="fas fa-eye" id="sms_api_token_icon"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="sms_from_number" class="form-label">
+                            <i class="fas fa-phone"></i> Jo'natuvchi Raqam
+                        </label>
+                        <input type="text" 
+                               id="sms_from_number" 
+                               name="sms_from_number" 
+                               value="{{ sms_settings.from_number }}"
+                               class="form-input"
+                               placeholder="1005">
+                    </div>
+                    
+                    <button type="submit" class="modern-btn btn-primary">
+                        <i class="fas fa-save"></i>
+                        SMS Sozlamalarini Saqlash
+                    </button>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Rate Limit Sozlamalari -->
+        <div class="modern-card" style="margin-bottom: 2rem;">
+            <div class="card-header">
+                <h3 style="margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="fas fa-shield-alt"></i>
+                    Rate Limit Sozlamalari
+                </h3>
+            </div>
+            <div class="card-body">
+                <form method="post" id="rateLimitForm">
+                    {% csrf_token %}
+                    <input type="hidden" name="form_type" value="rate_limit_settings">
+                    
+                    <div class="modern-grid grid-2">
+                        <div class="form-group">
+                            <label for="max_attempts" class="form-label">
+                                <i class="fas fa-exclamation-triangle"></i> Maksimal Urinishlar
+                            </label>
+                            <input type="number" 
+                                   id="max_attempts" 
+                                   name="max_attempts" 
+                                   value="{{ rate_limit_settings.max_attempts }}"
+                                   min="1" 
+                                   max="100"
+                                   class="form-input">
+                            <small class="form-help">Bir telefon raqam uchun maksimal urinishlar soni</small>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="block_period" class="form-label">
+                                <i class="fas fa-clock"></i> Blok Muddati (soniya)
+                            </label>
+                            <input type="number" 
+                                   id="block_period" 
+                                   name="block_period" 
+                                   value="{{ rate_limit_settings.block_period }}"
+                                   min="60" 
+                                   max="86400"
+                                   class="form-input">
+                            <small class="form-help">Blok muddati (3600 = 1 soat)</small>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="modern-btn btn-warning">
+                        <i class="fas fa-save"></i>
+                        Rate Limit Sozlamalarini Saqlash
+                    </button>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Xabar Shablonlari -->
+        <div class="modern-card" style="margin-bottom: 2rem;">
+            <div class="card-header">
+                <h3 style="margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="fas fa-comment-alt"></i>
+                    Xabar Shablonlari
+                </h3>
+            </div>
+            <div class="card-body">
+                <form method="post" id="messageTemplatesForm">
+                    {% csrf_token %}
+                    <input type="hidden" name="form_type" value="message_templates">
+                    
+                    <div class="form-group">
+                        <label for="success_message" class="form-label">
+                            <i class="fas fa-check-circle text-success"></i> Muvaffaqiyat Xabari
+                        </label>
+                        <textarea id="success_message" 
+                                  name="success_message" 
+                                  class="form-textarea"
+                                  rows="2">{{ message_templates.success }}</textarea>
+                        <small class="form-help">Kod to'g'ri bo'lganda yuboriladi</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="invalid_code_message" class="form-label">
+                            <i class="fas fa-times-circle text-danger"></i> Noto'g'ri Kod Xabari
+                        </label>
+                        <textarea id="invalid_code_message" 
+                                  name="invalid_code_message" 
+                                  class="form-textarea"
+                                  rows="2">{{ message_templates.invalid_code }}</textarea>
+                        <small class="form-help">Kod noto'g'ri bo'lganda yuboriladi</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="used_code_message" class="form-label">
+                            <i class="fas fa-recycle text-warning"></i> Ishlatilgan Kod Xabari
+                        </label>
+                        <textarea id="used_code_message" 
+                                  name="used_code_message" 
+                                  class="form-textarea"
+                                  rows="2">{{ message_templates.used_code }}</textarea>
+                        <small class="form-help">Kod avval ishlatilgan bo'lganda yuboriladi</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="expired_code_message" class="form-label">
+                            <i class="fas fa-clock text-muted"></i> Muddati Tugagan Kod Xabari
+                        </label>
+                        <textarea id="expired_code_message" 
+                                  name="expired_code_message" 
+                                  class="form-textarea"
+                                  rows="2">{{ message_templates.expired_code }}</textarea>
+                        <small class="form-help">Kod muddati tugagan bo'lganda yuboriladi</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="rate_limit_message" class="form-label">
+                            <i class="fas fa-ban text-danger"></i> Rate Limit Xabari
+                        </label>
+                        <textarea id="rate_limit_message" 
+                                  name="rate_limit_message" 
+                                  class="form-textarea"
+                                  rows="2">{{ message_templates.rate_limit }}</textarea>
+                        <small class="form-help">Ko'p urinish qilganda yuboriladi</small>
+                    </div>
+                    
+                    <button type="submit" class="modern-btn btn-info">
+                        <i class="fas fa-save"></i>
+                        Xabar Shablonlarini Saqlash
+                    </button>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Xavfsizlik Sozlamalari -->
+        <div class="modern-card" style="margin-bottom: 2rem;">
+            <div class="card-header">
+                <h3 style="margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="fas fa-lock"></i>
+                    Xavfsizlik Sozlamalari
+                </h3>
+            </div>
+            <div class="card-body">
+                <div class="modern-grid grid-2">
+                    <div>
+                        <form method="post" id="ipWhitelistForm">
+                            {% csrf_token %}
+                            <input type="hidden" name="form_type" value="ip_whitelist">
+                            
+                            <div class="form-group">
+                                <label for="allowed_ips" class="form-label">
+                                    <i class="fas fa-network-wired"></i> Ruxsat Etilgan IP Manzillar
+                                </label>
+                                <textarea id="allowed_ips" 
+                                          name="allowed_ips" 
+                                          class="form-textarea"
+                                          rows="5"
+                                          placeholder="127.0.0.1&#10;192.168.1.1&#10;10.0.0.1">{{ security_settings.allowed_ips }}</textarea>
+                                <small class="form-help">Har bir IP manzilni yangi qatorda kiriting</small>
+                            </div>
+                            
+                            <button type="submit" class="modern-btn btn-secondary">
+                                <i class="fas fa-save"></i>
+                                IP Whitelist Saqlash
+                            </button>
+                        </form>
+                    </div>
+                    
+                    <div>
+                        <form method="post" id="passwordForm">
+                            {% csrf_token %}
+                            <input type="hidden" name="form_type" value="change_password">
+                            
+                            <div class="form-group">
+                                <label for="current_password" class="form-label">
+                                    <i class="fas fa-key"></i> Joriy Parol
+                                </label>
+                                <input type="password" 
+                                       id="current_password" 
+                                       name="current_password" 
+                                       class="form-input"
+                                       required>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="new_password" class="form-label">
+                                    <i class="fas fa-lock"></i> Yangi Parol
+                                </label>
+                                <input type="password" 
+                                       id="new_password" 
+                                       name="new_password" 
+                                       class="form-input"
+                                       required>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="confirm_password" class="form-label">
+                                    <i class="fas fa-check"></i> Parolni Tasdiqlash
+                                </label>
+                                <input type="password" 
+                                       id="confirm_password" 
+                                       name="confirm_password" 
+                                       class="form-input"
+                                       required>
+                            </div>
+                            
+                            <button type="submit" class="modern-btn btn-danger">
+                                <i class="fas fa-save"></i>
+                                Parolni O'zgartirish
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Tizim Ma'lumotlari -->
+        <div class="modern-card">
+            <div class="card-header">
+                <h3 style="margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="fas fa-info-circle"></i>
+                    Tizim Ma'lumotlari
+                </h3>
+            </div>
+            <div class="card-body">
+                <div class="modern-grid grid-3">
+                    <div class="info-card">
+                        <div class="info-header">
+                            <i class="fas fa-database"></i>
+                            Ma'lumotlar Bazasi
+                        </div>
+                        <div class="info-content">
+                            <div class="info-row">
+                                <span>Jami kodlar:</span>
+                                <strong>{{ db_stats.total_codes }}</strong>
+                            </div>
+                            <div class="info-row">
+                                <span>SMS loglar:</span>
+                                <strong>{{ db_stats.total_sms }}</strong>
+                            </div>
+                            <div class="info-row">
+                                <span>Hajm:</span>
+                                <strong>{{ db_stats.size_mb }} MB</strong>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="info-card">
+                        <div class="info-header">
+                            <i class="fas fa-server"></i>
+                            Server Holati
+                        </div>
+                        <div class="info-content">
+                            <div class="info-row">
+                                <span>Uptime:</span>
+                                <strong>{{ system_info.uptime }}</strong>
+                            </div>
+                            <div class="info-row">
+                                <span>RAM:</span>
+                                <strong>{{ system_info.memory_usage }}%</strong>
+                            </div>
+                            <div class="info-row">
+                                <span>CPU:</span>
+                                <strong>{{ system_info.cpu_usage }}%</strong>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="info-card">
+                        <div class="info-header">
+                            <i class="fas fa-backup"></i>
+                            Backup Ma'lumotlari
+                        </div>
+                        <div class="info-content">
+                            <div class="info-row">
+                                <span>Oxirgi backup:</span>
+                                <strong>{{ backup_info.last_backup }}</strong>
+                            </div>
+                            <div class="info-row">
+                                <span>Hajm:</span>
+                                <strong>{{ backup_info.size }} MB</strong>
+                            </div>
+                            <div class="info-row">
+                                <span>Auto backup:</span>
+                                <strong>{% if backup_info.auto_enabled %}Faol{% else %}O'chiq{% endif %}</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.form-group {
+    margin-bottom: 1.5rem;
+}
+
+.form-label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.form-input, .form-textarea {
+    width: 100%;
+    padding: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    transition: all 0.3s ease;
+}
+
+.form-input:focus, .form-textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.form-help {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.info-card {
+    padding: 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-secondary);
+}
+
+.info-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+    color: var(--primary);
+    margin-bottom: 1rem;
+}
+
+.info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--border-light);
+}
+
+.info-row:last-child {
+    border-bottom: none;
+}
+
+.text-success { color: var(--success) !important; }
+.text-danger { color: var(--danger) !important; }
+.text-warning { color: var(--warning) !important; }
+.text-muted { color: var(--text-muted) !important; }
+</style>
+
+<script>
+// Password toggle
+function togglePassword(inputId) {
+    const input = document.getElementById(inputId);
+    const icon = document.getElementById(inputId + '_icon');
+    
+    if (input.type === 'password') {
+        input.type = 'text';
+        icon.className = 'fas fa-eye-slash';
+    } else {
+        input.type = 'password';
+        icon.className = 'fas fa-eye';
+    }
+}
+
+// Form submissions
+document.querySelectorAll('form').forEach(form => {
+    form.addEventListener('submit', function(e) {
+        const button = form.querySelector('.modern-btn');
+        const originalText = button.innerHTML;
+        
+        button.innerHTML = '<div class="spinner"></div> Saqlanmoqda...';
+        button.disabled = true;
+        
+        // Auto-enable after 3 seconds if no redirect
+        setTimeout(() => {
+            button.innerHTML = originalText;
+            button.disabled = false;
+        }, 3000);
+    });
+});
+
+// Password confirmation
+document.getElementById('passwordForm').addEventListener('submit', function(e) {
+    const newPassword = document.getElementById('new_password').value;
+    const confirmPassword = document.getElementById('confirm_password').value;
+    
+    if (newPassword !== confirmPassword) {
+        e.preventDefault();
+        alert('Yangi parol va tasdiqlash paroli mos kelmaydi!');
+    }
+});
+
+// Character counter for textareas
+document.querySelectorAll('.form-textarea').forEach(textarea => {
+    const maxLength = 160; // SMS limit
+    
+    const counter = document.createElement('div');
+    counter.style.cssText = 'text-align: right; font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;';
+    textarea.parentNode.appendChild(counter);
+    
+    function updateCounter() {
+        const remaining = maxLength - textarea.value.length;
+        counter.textContent = `${textarea.value.length}/${maxLength} belgi`;
+        counter.style.color = remaining < 20 ? 'var(--danger)' : 'var(--text-muted)';
+    }
+    
+    textarea.addEventListener('input', updateCounter);
+    updateCounter();
+});
+
+// Auto-save functionality
+let autoSaveTimeout;
+document.querySelectorAll('.form-input, .form-textarea').forEach(input => {
+    input.addEventListener('input', function() {
+        clearTimeout(autoSaveTimeout);
+        autoSaveTimeout = setTimeout(() => {
+            // Show auto-save indicator
+            const indicator = document.createElement('div');
+            indicator.style.cssText = 'position: fixed; top: 20px; right: 20px; z-index: 10000; padding: 0.5rem 1rem; border-radius: 4px; background: var(--info); color: white; font-size: 0.8rem;';
+            indicator.innerHTML = '<i class="fas fa-save"></i> Avtomatik saqlandi';
+            document.body.appendChild(indicator);
+            
+            setTimeout(() => indicator.remove(), 2000);
+        }, 2000);
+    });
+});
+
+// Page load
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('⚙️ Sozlamalar sahifasi tayyor!');
+});
+</script>
+{% endblock %}

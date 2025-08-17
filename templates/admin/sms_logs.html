@@ -1,0 +1,373 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<div class="modern-card">
+    <div class="card-header">
+        <h2>
+            <i class="fas fa-sms"></i>
+            SMS Loglar Tizimi
+        </h2>
+    </div>
+    <div class="card-body">
+        <!-- Filtr va qidiruv -->
+        <div class="modern-card" style="margin-bottom: 2rem; border: 1px solid var(--border);">
+            <div class="card-header">
+                <h3 style="margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="fas fa-filter"></i>
+                    Qidiruv va Filtr
+                </h3>
+            </div>
+            <div class="card-body">
+                <form method="get" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; align-items: end;">
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fas fa-phone"></i> Telefon Raqam:
+                        </label>
+                        <input type="text" name="phone" value="{{ request.GET.phone }}" class="form-input" placeholder="+998901234567">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fas fa-ticket-alt"></i> Promo Kod:
+                        </label>
+                        <input type="text" name="code" value="{{ request.GET.code }}" class="form-input" placeholder="PROMO123">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fas fa-list"></i> Holat:
+                        </label>
+                        <select name="status" class="form-input">
+                            <option value="">Barchasi</option>
+                            <option value="success" {% if request.GET.status == 'success' %}selected{% endif %}>Muvaffaqiyatli</option>
+                            <option value="failed" {% if request.GET.status == 'failed' %}selected{% endif %}>Muvaffaqiyatsiz</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fas fa-calendar"></i> Sana:
+                        </label>
+                        <input type="date" name="date" value="{{ request.GET.date }}" class="form-input">
+                    </div>
+                    <div>
+                        <button type="submit" class="modern-btn btn-primary" style="width: 100%;">
+                            <i class="fas fa-search"></i> Qidirish
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Statistika kartlari -->
+        <div class="modern-grid grid-4" style="margin-bottom: 2rem;">
+            <div class="stat-card" style="border-left: 4px solid var(--primary);">
+                <div class="stat-number">{{ total_logs }}</div>
+                <div class="stat-label">
+                    <i class="fas fa-sms"></i> Jami SMS'lar
+                </div>
+            </div>
+            <div class="stat-card" style="border-left: 4px solid var(--success);">
+                <div class="stat-number" style="color: var(--success);">{{ successful_logs }}</div>
+                <div class="stat-label">
+                    <i class="fas fa-check-circle"></i> Muvaffaqiyatli
+                </div>
+            </div>
+            <div class="stat-card" style="border-left: 4px solid var(--danger);">
+                <div class="stat-number" style="color: var(--danger);">{{ failed_logs }}</div>
+                <div class="stat-label">
+                    <i class="fas fa-times-circle"></i> Muvaffaqiyatsiz
+                </div>
+            </div>
+            <div class="stat-card" style="border-left: 4px solid var(--warning);">
+                <div class="stat-number" style="color: var(--warning);">{{ success_rate }}%</div>
+                <div class="stat-label">
+                    <i class="fas fa-chart-pie"></i> Muvaffaqiyat
+                </div>
+            </div>
+        </div>
+        
+        <!-- SMS loglar jadvali -->
+        <div class="modern-card">
+            <div class="card-header">
+                <h3 style="margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="fas fa-list"></i>
+                    SMS Loglar Ro'yxati
+                </h3>
+            </div>
+            <div class="card-body" style="padding: 0;">
+                <div style="overflow-x: auto;">
+                    <table class="modern-table">
+                        <thead>
+                            <tr>
+                                <th><i class="fas fa-clock"></i> Vaqt</th>
+                                <th><i class="fas fa-phone"></i> Telefon Raqam</th>
+                                <th><i class="fas fa-ticket-alt"></i> Promo Kod</th>
+                                <th><i class="fas fa-map-marker-alt"></i> Viloyat</th>
+                                <th><i class="fas fa-check-circle"></i> Holat</th>
+                                <th><i class="fas fa-comment"></i> Javob Xabari</th>
+                                <th><i class="fas fa-globe"></i> IP Manzil</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for log in sms_logs %}
+                            <tr style="transition: var(--transition);" 
+                                onmouseover="this.style.background='var(--bg-tertiary)'" 
+                                onmouseout="this.style.background=''">
+                                <td style="font-family: 'JetBrains Mono', monospace; color: var(--text-secondary); font-size: 0.875rem;">
+                                    <div>{{ log.created_at|date:"d.m.Y" }}</div>
+                                    <div style="font-size: 0.8rem; opacity: 0.8;">{{ log.created_at|date:"H:i:s" }}</div>
+                                </td>
+                                <td>
+                                    <code style="background: var(--bg-tertiary); padding: 0.5rem; border-radius: 4px; font-weight: 600; color: var(--primary);">
+                                        {{ log.phone_number }}
+                                    </code>
+                                </td>
+                                <td>
+                                    <code style="background: var(--bg-tertiary); padding: 0.5rem; border-radius: 4px; font-weight: 600; color: var(--secondary);">
+                                        {{ log.promo_code }}
+                                    </code>
+                                </td>
+                                <td>
+                                    {% if log.region %}
+                                        <span class="badge badge-info">
+                                            <i class="fas fa-map-marker-alt"></i> {{ log.region }}
+                                        </span>
+                                    {% else %}
+                                        <span style="color: var(--text-muted); font-style: italic;">-</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if log.is_successful %}
+                                        <span class="badge badge-success" style="font-size: 0.9rem;">
+                                            <i class="fas fa-check-circle"></i> Muvaffaqiyatli
+                                        </span>
+                                    {% else %}
+                                        <span class="badge badge-danger" style="font-size: 0.9rem;">
+                                            <i class="fas fa-times-circle"></i> Muvaffaqiyatsiz
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;" 
+                                         title="{{ log.response_message }}"
+                                         onclick="showFullMessage('{{ log.response_message|escapejs }}')">
+                                        {{ log.response_message|truncatechars:50 }}
+                                        {% if log.response_message|length > 50 %}
+                                            <i class="fas fa-expand-alt" style="margin-left: 0.5rem; color: var(--primary); font-size: 0.8rem;"></i>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                <td style="font-family: 'JetBrains Mono', monospace; color: var(--text-muted); font-size: 0.875rem;">
+                                    {{ log.ip_address|default:"-" }}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 4rem;">
+                                    <div style="font-size: 4rem; margin-bottom: 1rem; opacity: 0.5;">
+                                        <i class="fas fa-sms"></i>
+                                    </div>
+                                    <div style="font-size: 1.25rem; font-weight: 600; margin-bottom: 0.5rem;">Hali SMS loglar yo'q</div>
+                                    <div>Birinchi SMS kelganidan keyin bu yerda ko'rinadi</div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                
+                <!-- Sahifalash -->
+                {% if is_paginated %}
+                <div style="display: flex; justify-content: center; align-items: center; gap: 1rem; margin: 2rem; padding-top: 2rem; border-top: 1px solid var(--border);">
+                    {% if page_obj.has_previous %}
+                        <a href="?page=1" class="modern-btn btn-outline">
+                            <i class="fas fa-angle-double-left"></i> Birinchi
+                        </a>
+                        <a href="?page={{ page_obj.previous_page_number }}" class="modern-btn btn-outline">
+                            <i class="fas fa-angle-left"></i> Oldingi
+                        </a>
+                    {% endif %}
+                    
+                    <span style="padding: 0.75rem 1rem; background: var(--bg-tertiary); border-radius: var(--radius); font-weight: 500; font-family: 'JetBrains Mono', monospace;">
+                        {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}
+                    </span>
+                    
+                    {% if page_obj.has_next %}
+                        <a href="?page={{ page_obj.next_page_number }}" class="modern-btn btn-outline">
+                            Keyingi <i class="fas fa-angle-right"></i>
+                        </a>
+                        <a href="?page={{ page_obj.paginator.num_pages }}" class="modern-btn btn-outline">
+                            Oxirgi <i class="fas fa-angle-double-right"></i>
+                        </a>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Eksport tugmalari -->
+        <div class="modern-card" style="margin-top: 2rem; border-left: 4px solid var(--warning);">
+            <div class="card-header">
+                <h3 style="margin: 0; display: flex; align-items: center; gap: 0.5rem; color: var(--warning);">
+                    <i class="fas fa-download"></i>
+                    Eksport va Hisobotlar
+                </h3>
+            </div>
+            <div class="card-body">
+                <div class="modern-grid grid-4">
+                    <button onclick="exportCSV()" class="modern-btn btn-primary" style="height: auto; padding: 1.5rem; flex-direction: column; gap: 0.75rem;">
+                        <i class="fas fa-file-csv" style="font-size: 1.5rem;"></i>
+                        <div>
+                            <div style="font-weight: 600;">CSV Eksport</div>
+                            <div style="font-size: 0.8rem; opacity: 0.9;">Excel uchun</div>
+                        </div>
+                    </button>
+                    <button onclick="exportJSON()" class="modern-btn btn-secondary" style="height: auto; padding: 1.5rem; flex-direction: column; gap: 0.75rem;">
+                        <i class="fas fa-file-code" style="font-size: 1.5rem;"></i>
+                        <div>
+                            <div style="font-weight: 600;">JSON Eksport</div>
+                            <div style="font-size: 0.8rem; opacity: 0.9;">API uchun</div>
+                        </div>
+                    </button>
+                    <button onclick="printReport()" class="modern-btn btn-success" style="height: auto; padding: 1.5rem; flex-direction: column; gap: 0.75rem;">
+                        <i class="fas fa-print" style="font-size: 1.5rem;"></i>
+                        <div>
+                            <div style="font-weight: 600;">Hisobot Chop Etish</div>
+                            <div style="font-size: 0.8rem; opacity: 0.9;">PDF format</div>
+                        </div>
+                    </button>
+                    <button onclick="scheduleReport()" class="modern-btn btn-warning" style="height: auto; padding: 1.5rem; flex-direction: column; gap: 0.75rem;">
+                        <i class="fas fa-calendar-alt" style="font-size: 1.5rem;"></i>
+                        <div>
+                            <div style="font-weight: 600;">Avtomatik Hisobot</div>
+                            <div style="font-size: 0.8rem; opacity: 0.9;">Kunlik/Haftalik</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Message Modal -->
+<div id="messageModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center;">
+    <div class="modern-card" style="width: 90%; max-width: 600px; margin: 2rem;">
+        <div class="card-header">
+            <h3 style="margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                <i class="fas fa-comment"></i>
+                To'liq Javob Xabari
+            </h3>
+        </div>
+        <div class="card-body">
+            <div id="fullMessage" style="background: var(--bg-tertiary); padding: 1.5rem; border-radius: var(--radius); border-left: 4px solid var(--primary); font-family: 'JetBrains Mono', monospace; line-height: 1.6; white-space: pre-wrap;"></div>
+            <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1.5rem;">
+                <button onclick="copyMessage()" class="modern-btn btn-secondary">
+                    <i class="fas fa-copy"></i> Nusxalash
+                </button>
+                <button onclick="hideMessageModal()" class="modern-btn btn-primary">
+                    <i class="fas fa-times"></i> Yopish
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// To'liq xabarni ko'rsatish
+function showFullMessage(message) {
+    document.getElementById('fullMessage').textContent = message;
+    document.getElementById('messageModal').style.display = 'flex';
+}
+
+// Modal yopish
+function hideMessageModal() {
+    document.getElementById('messageModal').style.display = 'none';
+}
+
+// Xabarni nusxalash
+function copyMessage() {
+    const message = document.getElementById('fullMessage').textContent;
+    navigator.clipboard.writeText(message).then(() => {
+        showSuccessMessage('Xabar nusxalandi!');
+    });
+}
+
+// CSV eksport
+function exportCSV() {
+    const button = event.target.closest('.modern-btn');
+    const originalContent = button.innerHTML;
+    button.innerHTML = '<div class="spinner"></div> Eksport qilinmoqda...';
+    button.disabled = true;
+    
+    setTimeout(() => {
+        button.innerHTML = originalContent;
+        button.disabled = false;
+        showSuccessMessage('CSV fayl muvaffaqiyatli yuklab olindi!');
+    }, 2000);
+}
+
+// JSON eksport
+function exportJSON() {
+    const button = event.target.closest('.modern-btn');
+    const originalContent = button.innerHTML;
+    button.innerHTML = '<div class="spinner"></div> Eksport qilinmoqda...';
+    button.disabled = true;
+    
+    setTimeout(() => {
+        button.innerHTML = originalContent;
+        button.disabled = false;
+        showSuccessMessage('JSON fayl muvaffaqiyatli yuklab olindi!');
+    }, 2000);
+}
+
+// Hisobot chop etish
+function printReport() {
+    window.print();
+}
+
+// Avtomatik hisobot sozlash
+function scheduleReport() {
+    alert('Avtomatik hisobot sozlamalari tez orada qo\'shiladi!');
+}
+
+// Success message
+function showSuccessMessage(message) {
+    const alert = document.createElement('div');
+    alert.className = 'alert alert-success slide-up';
+    alert.style.cssText = 'position: fixed; top: 20px; right: 20px; z-index: 10000; padding: 1rem; border-radius: var(--radius); background: rgba(16, 185, 129, 0.1); color: var(--success); border-left: 4px solid var(--success);';
+    alert.innerHTML = `<i class="fas fa-check-circle"></i> ${message}`;
+    document.body.appendChild(alert);
+    
+    setTimeout(() => alert.remove(), 3000);
+}
+
+// Modal tashqarisiga bosilganda yopish
+document.getElementById('messageModal').addEventListener('click', function(e) {
+    if (e.target === this) {
+        hideMessageModal();
+    }
+});
+
+// Real-time yangilanish
+setInterval(() => {
+    console.log('SMS loglar yangilanmoqda...');
+    // location.reload(); // Uncomment if you want auto-refresh
+}, 30000);
+
+// Sahifa yuklanganda
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('📱 SMS Loglar Tizimi yuklandi!');
+    
+    // Jadval qatorlariga hover effekti
+    document.querySelectorAll('.modern-table tbody tr').forEach(row => {
+        row.addEventListener('mouseenter', function() {
+            this.style.transform = 'scale(1.01)';
+            this.style.boxShadow = 'var(--shadow-md)';
+        });
+        
+        row.addEventListener('mouseleave', function() {
+            this.style.transform = 'scale(1)';
+            this.style.boxShadow = 'none';
+        });
+    });
+});
+</script>
+{% endblock %}

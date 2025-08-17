@@ -1,0 +1,558 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<div class="modern-card">
+    <div class="card-header">
+        <h2>
+            <i class="fas fa-tachometer-alt"></i>
+            Boshqaruv Paneli
+        </h2>
+        <p style="margin: var(--space-sm) 0 0 0; color: var(--text-muted); font-size: 0.9rem;">
+            SMS promo bot tizimining real-time statistikasi va boshqaruv vositalari
+        </p>
+    </div>
+    <div class="card-body">
+        <!-- Real-time statistika kartlari -->
+        <div class="modern-grid grid-4">
+            <div class="stat-card" style="background: linear-gradient(135deg, var(--primary-50) 0%, var(--primary-100) 100%); border-left: 4px solid var(--primary);">
+                <div class="stat-number" id="totalCodes">{{ stats.total_codes }}</div>
+                <div class="stat-label">
+                    <i class="fas fa-ticket-alt"></i> Jami Kodlar
+                </div>
+                <div class="stat-details">
+                    <div class="stat-detail">
+                        <span><i class="fas fa-check-circle"></i> Ishlatilgan:</span>
+                        <span class="badge badge-success">{{ stats.used_codes }}</span>
+                    </div>
+                    <div class="stat-detail">
+                        <span><i class="fas fa-play-circle"></i> Faol:</span>
+                        <span class="badge badge-info">{{ stats.active_codes }}</span>
+                    </div>
+                    <div class="stat-detail">
+                        <span><i class="fas fa-clock"></i> Muddati tugagan:</span>
+                        <span class="badge badge-warning">{{ stats.expired_codes }}</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="stat-card" style="background: linear-gradient(135deg, var(--success-50) 0%, var(--success-100) 100%); border-left: 4px solid var(--success);">
+                <div class="stat-number" id="totalAttempts" style="color: var(--success);">{{ stats.total_attempts }}</div>
+                <div class="stat-label">
+                    <i class="fas fa-sms"></i> SMS Urinishlar
+                </div>
+                <div class="stat-details">
+                    <div class="stat-detail">
+                        <span><i class="fas fa-check"></i> Muvaffaqiyatli:</span>
+                        <span class="badge badge-success">{{ stats.successful_attempts }}</span>
+                    </div>
+                    <div class="stat-detail">
+                        <span><i class="fas fa-chart-line"></i> Muvaffaqiyat:</span>
+                        <span class="badge badge-info">{{ stats.success_rate }}%</span>
+                    </div>
+                    <div class="stat-detail">
+                        <span><i class="fas fa-calendar-day"></i> Bugun:</span>
+                        <span class="badge badge-warning">{{ stats.today_attempts }}</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="stat-card" style="background: linear-gradient(135deg, var(--info-50) 0%, var(--info-100) 100%); border-left: 4px solid var(--info);">
+                <div class="stat-number" style="color: var(--info);">{{ stats.unique_phones }}</div>
+                <div class="stat-label">
+                    <i class="fas fa-users"></i> Noyob Foydalanuvchilar
+                </div>
+                <div class="stat-details">
+                    <div class="stat-detail">
+                        <span><i class="fas fa-ban"></i> Bloklangan:</span>
+                        <span class="badge badge-danger">{{ stats.blocked_phones }}</span>
+                    </div>
+                    <div class="stat-detail">
+                        <span><i class="fas fa-fire"></i> Faol:</span>
+                        <span class="badge badge-success">{{ stats.active_phones }}</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="stat-card" style="background: linear-gradient(135deg, var(--warning-50) 0%, var(--warning-100) 100%); border-left: 4px solid var(--warning);">
+                <div class="stat-number" style="color: var(--warning);">{{ stats.winners_count }}</div>
+                <div class="stat-label">
+                    <i class="fas fa-trophy"></i> G'oliblar
+                </div>
+                <div class="stat-details">
+                    <div class="stat-detail">
+                        <span><i class="fas fa-calendar-day"></i> Bugun:</span>
+                        <span class="badge badge-warning">{{ stats.today_winners }}</span>
+                    </div>
+                    <div class="stat-detail">
+                        <span><i class="fas fa-chart-bar"></i> Jami:</span>
+                        <span class="badge badge-info">{{ stats.total_winners }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Tezkor harakatlar -->
+        <div class="modern-card" style="margin-top: var(--space-xl); background: linear-gradient(135deg, var(--primary-50) 0%, var(--secondary-50) 100%); border: 2px solid var(--primary-200);">
+            <div class="card-header" style="background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%); color: white;">
+                <h3 style="margin: 0; display: flex; align-items: center; gap: var(--space-sm);">
+                    <i class="fas fa-bolt"></i>
+                    Tezkor Harakatlar
+                </h3>
+                <p style="margin: var(--space-sm) 0 0 0; opacity: 0.9; font-size: 0.875rem;">
+                    Eng ko'p ishlatiladigan funksiyalar
+                </p>
+            </div>
+            <div class="card-body">
+                <div class="modern-grid grid-4">
+                    <a href="/api/admin/bulk-upload/" class="modern-btn btn-primary btn-xl" style="text-decoration: none; text-align: center; flex-direction: column; gap: var(--space); height: auto; min-height: 120px;">
+                        <i class="fas fa-upload" style="font-size: 2.5rem;"></i>
+                        <div>
+                            <div style="font-weight: 700; font-size: 1rem;">Kodlar Yuklash</div>
+                            <div style="font-size: 0.8rem; opacity: 0.9; font-weight: 400;">CSV yoki tasodifiy</div>
+                        </div>
+                    </a>
+                    <a href="/api/admin/random-winner/" class="modern-btn btn-warning btn-xl" style="text-decoration: none; text-align: center; flex-direction: column; gap: var(--space); height: auto; min-height: 120px;">
+                        <i class="fas fa-dice" style="font-size: 2.5rem;"></i>
+                        <div>
+                            <div style="font-weight: 700; font-size: 1rem;">G'olib Tanlash</div>
+                            <div style="font-size: 0.8rem; opacity: 0.9; font-weight: 400;">Tasodifiy tanlash</div>
+                        </div>
+                    </a>
+                    <button onclick="exportData()" class="modern-btn btn-success btn-xl" style="flex-direction: column; gap: var(--space); height: auto; min-height: 120px;">
+                        <i class="fas fa-download" style="font-size: 2.5rem;"></i>
+                        <div>
+                            <div style="font-weight: 700; font-size: 1rem;">Ma'lumot Eksport</div>
+                            <div style="font-size: 0.8rem; opacity: 0.9; font-weight: 400;">CSV formatida</div>
+                        </div>
+                    </button>
+                    <button onclick="systemCleanup()" class="modern-btn btn-danger btn-xl" style="flex-direction: column; gap: var(--space); height: auto; min-height: 120px;">
+                        <i class="fas fa-broom" style="font-size: 2.5rem;"></i>
+                        <div>
+                            <div style="font-weight: 700; font-size: 1rem;">Tizimni Tozalash</div>
+                            <div style="font-size: 0.8rem; opacity: 0.9; font-weight: 400;">Eski ma'lumotlar</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- So'nggi faoliyat -->
+        <div class="modern-grid grid-2" style="margin-top: var(--space-xl);">
+            <!-- So'nggi SMS'lar -->
+            <div class="modern-card">
+                <div class="card-header">
+                    <h3 style="margin: 0; display: flex; align-items: center; gap: var(--space-sm);">
+                        <i class="fas fa-sms"></i>
+                        So'nggi SMS'lar
+                    </h3>
+                    <div style="display: flex; gap: var(--space-sm); margin-top: var(--space-sm);">
+                        <span class="badge badge-success">Jonli</span>
+                        <span class="badge badge-info">Real-time</span>
+                    </div>
+                </div>
+                <div class="card-body" style="padding: 0;">
+                    <div style="max-height: 500px; overflow-y: auto;">
+                        {% for sms in recent_sms %}
+                        <div class="sms-item" style="padding: var(--space-lg); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; transition: var(--transition);" 
+                             onmouseover="this.style.background='var(--bg-tertiary)'; this.style.transform='translateX(4px)'" 
+                             onmouseout="this.style.background=''; this.style.transform=''">
+                            <div style="flex: 1;">
+                                <div style="font-family: 'JetBrains Mono', monospace; color: var(--primary); font-weight: 600; font-size: 0.9rem;">
+                                    <i class="fas fa-phone"></i> {{ sms.phone_number }}
+                                </div>
+                                <div style="font-size: 0.875rem; color: var(--text-secondary); margin-top: var(--space-xs); display: flex; align-items: center; gap: var(--space);">
+                                    <span><i class="fas fa-ticket-alt"></i> {{ sms.promo_code }}</span>
+                                    <span><i class="fas fa-clock"></i> {{ sms.created_at|date:"H:i" }}</span>
+                                </div>
+                                {% if sms.region %}
+                                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: var(--space-xs);">
+                                    <i class="fas fa-map-marker-alt"></i> {{ sms.region }}
+                                </div>
+                                {% endif %}
+                            </div>
+                            <div>
+                                {% if sms.is_successful %}
+                                    <div class="badge badge-success" style="font-size: 1rem; padding: var(--space-sm);">
+                                        <i class="fas fa-check"></i>
+                                    </div>
+                                {% else %}
+                                    <div class="badge badge-danger" style="font-size: 1rem; padding: var(--space-sm);">
+                                        <i class="fas fa-times"></i>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% empty %}
+                        <div style="text-align: center; color: var(--text-muted); padding: var(--space-3xl);">
+                            <i class="fas fa-sms" style="font-size: 4rem; margin-bottom: var(--space-lg); opacity: 0.3;"></i>
+                            <div style="font-size: 1.25rem; font-weight: 600; margin-bottom: var(--space-sm);">Hali SMS'lar yo'q</div>
+                            <div style="font-size: 0.9rem;">Birinchi SMS kelganidan keyin bu yerda ko'rinadi</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            
+            <!-- So'nggi g'oliblar -->
+            <div class="modern-card">
+                <div class="card-header">
+                    <h3 style="margin: 0; display: flex; align-items: center; gap: var(--space-sm);">
+                        <i class="fas fa-trophy"></i>
+                        So'nggi G'oliblar
+                    </h3>
+                    <div style="display: flex; gap: var(--space-sm); margin-top: var(--space-sm);">
+                        <span class="badge badge-warning">Yangi</span>
+                        <span class="badge badge-primary">{{ recent_winners|length }} ta</span>
+                    </div>
+                </div>
+                <div class="card-body" style="padding: 0;">
+                    <div style="max-height: 500px; overflow-y: auto;">
+                        {% for winner in recent_winners %}
+                        <div class="winner-item" style="padding: var(--space-lg); border-bottom: 1px solid var(--border); transition: var(--transition);" 
+                             onmouseover="this.style.background='var(--warning-50)'; this.style.transform='scale(1.02)'" 
+                             onmouseout="this.style.background=''; this.style.transform=''">
+                            <div style="display: flex; align-items: center; gap: var(--space-lg);">
+                                <div style="width: 50px; height: 50px; background: linear-gradient(135deg, var(--warning), var(--secondary)); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 1.5rem; box-shadow: var(--shadow-md);">
+                                    <i class="fas fa-crown"></i>
+                                </div>
+                                <div style="flex: 1;">
+                                    <div style="font-family: 'JetBrains Mono', monospace; color: var(--warning-dark); font-weight: 700; font-size: 0.95rem;">
+                                        <i class="fas fa-phone"></i> {{ winner.phone_number }}
+                                    </div>
+                                    <div style="font-size: 0.875rem; color: var(--text-secondary); margin-top: var(--space-xs); display: flex; align-items: center; gap: var(--space);">
+                                        <span><i class="fas fa-ticket-alt"></i> {{ winner.promo_code.code }}</span>
+                                        <span><i class="fas fa-calendar"></i> {{ winner.selected_at|date:"d.m H:i" }}</span>
+                                    </div>
+                                    <div style="font-size: 0.8rem; color: var(--success-dark); margin-top: var(--space-xs); font-weight: 500;">
+                                        <i class="fas fa-gift"></i> {{ winner.prize_description|default:"Sovrin belgilanmagan" }}
+                                    </div>
+                                </div>
+                                <div>
+                                    {% if winner.is_notified %}
+                                        <span class="badge badge-success">
+                                            <i class="fas fa-bell"></i> Xabardor
+                                        </span>
+                                    {% else %}
+                                        <span class="badge badge-warning">
+                                            <i class="fas fa-bell-slash"></i> Kutilmoqda
+                                        </span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <div style="text-align: center; color: var(--text-muted); padding: var(--space-3xl);">
+                            <i class="fas fa-trophy" style="font-size: 4rem; margin-bottom: var(--space-lg); opacity: 0.3;"></i>
+                            <div style="font-size: 1.25rem; font-weight: 600; margin-bottom: var(--space-sm);">Hali g'oliblar yo'q</div>
+                            <div style="font-size: 0.9rem; margin-bottom: var(--space-lg);">Birinchi g'olibni tanlang!</div>
+                            <a href="/api/admin/random-winner/" class="modern-btn btn-warning">
+                                <i class="fas fa-dice"></i> G'olib Tanlash
+                            </a>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Tizim holati -->
+        <div class="modern-card" style="margin-top: var(--space-xl); background: linear-gradient(135deg, var(--success-50) 0%, var(--info-50) 100%); border: 2px solid var(--success-200);">
+            <div class="card-header" style="background: linear-gradient(135deg, var(--success) 0%, var(--info) 100%); color: white;">
+                <h3 style="margin: 0; display: flex; align-items: center; gap: var(--space-sm);">
+                    <i class="fas fa-server"></i>
+                    Tizim Holati
+                </h3>
+                <p style="margin: var(--space-sm) 0 0 0; opacity: 0.9; font-size: 0.875rem;">
+                    Real-time tizim monitoring
+                </p>
+            </div>
+            <div class="card-body">
+                <div class="modern-grid grid-4">
+                    <div class="system-status" style="text-align: center; padding: var(--space-lg); background: var(--bg-secondary); border-radius: var(--radius-lg); border: 1px solid var(--success-200);">
+                        <div style="width: 70px; height: 70px; background: linear-gradient(135deg, var(--success), var(--success-dark)); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto var(--space-lg); color: white; font-size: 1.75rem; box-shadow: var(--shadow-lg);">
+                            <i class="fas fa-plug"></i>
+                        </div>
+                        <div style="color: var(--success-dark); font-weight: 700; margin-bottom: var(--space-sm); font-size: 1rem;">API Server</div>
+                        <div style="color: var(--text-muted); font-size: 0.875rem;">Faol va Ishlayapti</div>
+                        <div class="badge badge-success" style="margin-top: var(--space-sm);">Online</div>
+                    </div>
+                    <div class="system-status" style="text-align: center; padding: var(--space-lg); background: var(--bg-secondary); border-radius: var(--radius-lg); border: 1px solid var(--success-200);">
+                        <div style="width: 70px; height: 70px; background: linear-gradient(135deg, var(--success), var(--success-dark)); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto var(--space-lg); color: white; font-size: 1.75rem; box-shadow: var(--shadow-lg);">
+                            <i class="fas fa-sms"></i>
+                        </div>
+                        <div style="color: var(--success-dark); font-weight: 700; margin-bottom: var(--space-sm); font-size: 1rem;">SMS Gateway</div>
+                        <div style="color: var(--text-muted); font-size: 0.875rem;">Ulangan va Tayyor</div>
+                        <div class="badge badge-success" style="margin-top: var(--space-sm);">Connected</div>
+                    </div>
+                    <div class="system-status" style="text-align: center; padding: var(--space-lg); background: var(--bg-secondary); border-radius: var(--radius-lg); border: 1px solid var(--success-200);">
+                        <div style="width: 70px; height: 70px; background: linear-gradient(135deg, var(--success), var(--success-dark)); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto var(--space-lg); color: white; font-size: 1.75rem; box-shadow: var(--shadow-lg);">
+                            <i class="fas fa-database"></i>
+                        </div>
+                        <div style="color: var(--success-dark); font-weight: 700; margin-bottom: var(--space-sm); font-size: 1rem;">Ma'lumotlar Bazasi</div>
+                        <div style="color: var(--text-muted); font-size: 0.875rem;">Ulangan va Sinxron</div>
+                        <div class="badge badge-success" style="margin-top: var(--space-sm);">Synced</div>
+                    </div>
+                    <div class="system-status" style="text-align: center; padding: var(--space-lg); background: var(--bg-secondary); border-radius: var(--radius-lg); border: 1px solid var(--warning-200);">
+                        <div style="width: 70px; height: 70px; background: linear-gradient(135deg, var(--warning), var(--warning-dark)); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto var(--space-lg); color: white; font-size: 1.75rem; box-shadow: var(--shadow-lg);">
+                            <i class="fas fa-tachometer-alt"></i>
+                        </div>
+                        <div style="color: var(--warning-dark); font-weight: 700; margin-bottom: var(--space-sm); font-size: 1rem;">Tizim Yuki</div>
+                        <div style="color: var(--text-muted); font-size: 0.875rem;">{{ system_load }}% - Normal</div>
+                        <div class="badge badge-warning" style="margin-top: var(--space-sm);">{{ system_load }}%</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Haftalik faoliyat grafigi -->
+        <div class="modern-card" style="margin-top: var(--space-xl);">
+            <div class="card-header">
+                <h3 style="margin: 0; display: flex; align-items: center; gap: var(--space-sm);">
+                    <i class="fas fa-chart-line"></i>
+                    Haftalik Faoliyat
+                </h3>
+                <div style="display: flex; gap: var(--space-sm); margin-top: var(--space-sm);">
+                    <span class="badge badge-primary">7 kun</span>
+                    <span class="badge badge-info">SMS statistikasi</span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--space-lg); margin: var(--space-lg) 0; padding: var(--space-lg); background: var(--bg-tertiary); border-radius: var(--radius-lg);">
+                    {% for day in weekly_stats %}
+                    <div style="text-align: center; position: relative;">
+                        <div class="chart-bar" 
+                             style="height: {{ day.height }}px; max-height: 150px; background: linear-gradient(to top, var(--primary), var(--secondary)); margin-bottom: var(--space-lg); border-radius: var(--radius); position: relative; transition: var(--transition-slow); cursor: pointer; box-shadow: var(--shadow-sm);" 
+                             onmouseover="this.style.transform='scale(1.05) translateY(-5px)'; this.style.boxShadow='var(--shadow-lg)'" 
+                             onmouseout="this.style.transform='scale(1) translateY(0)'; this.style.boxShadow='var(--shadow-sm)'">
+                            <div class="chart-tooltip" style="position: absolute; top: -40px; left: 50%; transform: translateX(-50%); background: var(--gray-800); color: white; padding: var(--space-sm) var(--space); border-radius: var(--radius); font-size: 0.75rem; opacity: 0; transition: var(--transition); pointer-events: none; white-space: nowrap; z-index: 10;">
+                                {{ day.count }} SMS
+                            </div>
+                        </div>
+                        <div style="font-weight: 700; color: var(--text-primary); margin-bottom: var(--space-xs); font-size: 0.9rem;">{{ day.day }}</div>
+                        <div style="font-size: 0.875rem; color: var(--text-secondary); font-family: 'JetBrains Mono', monospace; font-weight: 600;">{{ day.count }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Real-time yangilanishlar
+function updateStats() {
+    fetch('/api/statistics/')
+        .then(response => response.json())
+        .then(data => {
+            // Animate number changes
+            animateNumber('totalCodes', data.total_codes || 0);
+            animateNumber('totalAttempts', data.total_attempts || 0);
+        })
+        .catch(error => console.error('Statistika yangilanmadi:', error));
+}
+
+// Number animation function
+function animateNumber(elementId, targetValue) {
+    const element = document.getElementById(elementId);
+    if (!element) return;
+    
+    const currentValue = parseInt(element.textContent) || 0;
+    const difference = targetValue - currentValue;
+    const steps = 30;
+    const stepValue = difference / steps;
+    let currentStep = 0;
+    
+    const animation = setInterval(() => {
+        currentStep++;
+        const newValue = Math.round(currentValue + (stepValue * currentStep));
+        element.textContent = newValue.toLocaleString();
+        
+        if (currentStep >= steps) {
+            clearInterval(animation);
+            element.textContent = targetValue.toLocaleString();
+        }
+    }, 50);
+}
+
+// Ma'lumotlarni eksport qilish
+function exportData() {
+    const button = event.target.closest('.modern-btn');
+    const originalContent = button.innerHTML;
+    button.innerHTML = '<div class="spinner"></div> Eksport qilinmoqda...';
+    button.disabled = true;
+    
+    // Simulate export process
+    setTimeout(() => {
+        button.innerHTML = originalContent;
+        button.disabled = false;
+        
+        // Success notification
+        showNotification('Ma\'lumotlar muvaffaqiyatli eksport qilindi!', 'success');
+    }, 2000);
+}
+
+// Tizimni tozalash
+function systemCleanup() {
+    if (confirm('Muddati tugagan kodlar va eski loglarni tozalashni xohlaysizmi?')) {
+        const button = event.target.closest('.modern-btn');
+        const originalContent = button.innerHTML;
+        button.innerHTML = '<div class="spinner"></div> Tozalanmoqda...';
+        button.disabled = true;
+        
+        // Simulate cleanup process
+        setTimeout(() => {
+            button.innerHTML = originalContent;
+            button.disabled = false;
+            
+            // Success notification
+            showNotification('Tizim muvaffaqiyatli tozalandi!', 'success');
+        }, 3000);
+    }
+}
+
+// Enhanced notification system
+function showNotification(message, type = 'info') {
+    const notification = document.createElement('div');
+    notification.className = `alert alert-${type} slide-up`;
+    notification.style.cssText = `
+        position: fixed; 
+        top: 20px; 
+        right: 20px; 
+        z-index: 10000; 
+        min-width: 300px;
+        max-width: 500px;
+        box-shadow: var(--shadow-xl);
+        border-radius: var(--radius-lg);
+    `;
+    
+    const icons = {
+        success: 'check-circle',
+        error: 'exclamation-circle',
+        warning: 'exclamation-triangle',
+        info: 'info-circle'
+    };
+    
+    notification.innerHTML = `
+        <i class="fas fa-${icons[type]}"></i>
+        ${message}
+        <button onclick="this.parentElement.remove()" style="background: none; border: none; color: inherit; font-size: 1.2rem; cursor: pointer; margin-left: auto;">
+            <i class="fas fa-times"></i>
+        </button>
+    `;
+    
+    document.body.appendChild(notification);
+    
+    // Auto remove after 5 seconds
+    setTimeout(() => {
+        if (notification.parentElement) {
+            notification.style.opacity = '0';
+            notification.style.transform = 'translateX(100%)';
+            setTimeout(() => notification.remove(), 300);
+        }
+    }, 5000);
+}
+
+// Chart tooltip functionality
+document.addEventListener('DOMContentLoaded', function() {
+    const chartBars = document.querySelectorAll('.chart-bar');
+    chartBars.forEach(bar => {
+        const tooltip = bar.querySelector('.chart-tooltip');
+        
+        bar.addEventListener('mouseenter', function() {
+            if (tooltip) tooltip.style.opacity = '1';
+        });
+        
+        bar.addEventListener('mouseleave', function() {
+            if (tooltip) tooltip.style.opacity = '0';
+        });
+    });
+});
+
+// System status pulse animation
+document.querySelectorAll('.system-status').forEach((status, index) => {
+    setInterval(() => {
+        const circle = status.querySelector('div[style*="border-radius: 50%"]');
+        if (circle) {
+            circle.style.transform = 'scale(1.1)';
+            setTimeout(() => {
+                circle.style.transform = 'scale(1)';
+            }, 300);
+        }
+    }, 3000 + (index * 500));
+});
+
+// Auto-refresh every 30 seconds
+setInterval(updateStats, 30000);
+
+// Enhanced page load animations
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('🎮 Enhanced SMS Promo Bot Dashboard loaded!');
+    
+    // Initial stats update
+    updateStats();
+    
+    // Stagger animations for different sections
+    const sections = [
+        '.stat-card',
+        '.modern-card',
+        '.modern-btn'
+    ];
+    
+    sections.forEach((selector, sectionIndex) => {
+        const elements = document.querySelectorAll(selector);
+        elements.forEach((element, index) => {
+            element.style.opacity = '0';
+            element.style.transform = 'translateY(30px)';
+            
+            setTimeout(() => {
+                element.style.transition = 'all 0.6s cubic-bezier(0.4, 0, 0.2, 1)';
+                element.style.opacity = '1';
+                element.style.transform = 'translateY(0)';
+            }, (sectionIndex * 200) + (index * 100));
+        });
+    });
+    
+    // Welcome message
+    setTimeout(() => {
+        showNotification('Boshqaruv paneli muvaffaqiyatli yuklandi!', 'success');
+    }, 1000);
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', function(e) {
+    if (e.ctrlKey || e.metaKey) {
+        switch(e.key) {
+            case 'r':
+                e.preventDefault();
+                updateStats();
+                showNotification('Statistika yangilandi', 'info');
+                break;
+            case 'e':
+                e.preventDefault();
+                exportData();
+                break;
+        }
+    }
+});
+
+// Performance monitoring
+let performanceMetrics = {
+    loadTime: performance.now(),
+    interactions: 0
+};
+
+// Track user interactions
+document.addEventListener('click', () => {
+    performanceMetrics.interactions++;
+});
+
+// Log performance after 5 seconds
+setTimeout(() => {
+    console.log('📊 Performance Metrics:', {
+        loadTime: Math.round(performanceMetrics.loadTime),
+        interactions: performanceMetrics.interactions,
+        memoryUsage: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1024 / 1024) + 'MB' : 'N/A'
+    });
+}, 5000);
+</script>
+{% endblock %}

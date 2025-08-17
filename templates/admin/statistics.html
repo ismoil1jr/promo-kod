@@ -1,0 +1,385 @@
+{% extends "admin/base_site.html" %}
+{% load math_filters %}
+
+{% block content %}
+<div class="modern-card">
+    <div class="card-header">
+        <h2>
+            <i class="fas fa-chart-bar"></i>
+            Tizim Statistikasi
+        </h2>
+        <p style="margin: 0.5rem 0 0 0; color: var(--text-muted); font-size: 0.9rem;">
+            SMS promo bot tizimining to'liq statistik ma'lumotlari
+        </p>
+    </div>
+    <div class="card-body">
+        <!-- Asosiy Statistikalar -->
+        <div class="modern-grid grid-4" style="margin-bottom: 2rem;">
+            <div class="stat-card" style="background: linear-gradient(135deg, var(--primary) 0%, #3b82f6 100%); color: white;">
+                <div class="stat-icon">
+                    <i class="fas fa-ticket-alt"></i>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-number">{{ total_codes|default:0 }}</div>
+                    <div class="stat-label">Jami Kodlar</div>
+                </div>
+            </div>
+            
+            <div class="stat-card" style="background: linear-gradient(135deg, var(--success) 0%, #10b981 100%); color: white;">
+                <div class="stat-icon">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-number">{{ used_codes|default:0 }}</div>
+                    <div class="stat-label">Ishlatilgan</div>
+                </div>
+            </div>
+            
+            <div class="stat-card" style="background: linear-gradient(135deg, var(--warning) 0%, #f59e0b 100%); color: white;">
+                <div class="stat-icon">
+                    <i class="fas fa-clock"></i>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-number">{{ active_codes|default:0 }}</div>
+                    <div class="stat-label">Faol Kodlar</div>
+                </div>
+            </div>
+            
+            <div class="stat-card" style="background: linear-gradient(135deg, var(--danger) 0%, #ef4444 100%); color: white;">
+                <div class="stat-icon">
+                    <i class="fas fa-ban"></i>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-number">{{ blocked_numbers|default:0 }}</div>
+                    <div class="stat-label">Bloklangan</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- SMS Statistikalari -->
+        <div class="modern-grid grid-2" style="margin-bottom: 2rem;">
+            <div class="modern-card">
+                <div class="card-header">
+                    <h3 style="margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                        <i class="fas fa-sms"></i>
+                        SMS Urinishlar
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <div class="stat-row">
+                        <span>Jami urinishlar:</span>
+                        <strong style="color: var(--primary);">{{ total_attempts|default:0 }}</strong>
+                    </div>
+                    <div class="stat-row">
+                        <span>Muvaffaqiyatli:</span>
+                        <strong style="color: var(--success);">{{ successful_attempts|default:0 }}</strong>
+                    </div>
+                    <div class="stat-row">
+                        <span>Muvaffaqiyat foizi:</span>
+                        <strong style="color: var(--info);">{{ success_rate|default:0 }}%</strong>
+                    </div>
+                    <div class="stat-row">
+                        <span>Oxirgi hafta:</span>
+                        <strong style="color: var(--secondary);">{{ recent_attempts_count|default:0 }}</strong>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="modern-card">
+                <div class="card-header">
+                    <h3 style="margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                        <i class="fas fa-chart-pie"></i>
+                        Kod Holatlari
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <div class="progress-item">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                            <span>Faol</span>
+                            <span>{{ active_codes|default:0 }}</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: {% if total_codes > 0 %}{{ active_codes|mul:100|div:total_codes }}{% else %}0{% endif %}%; background: var(--success);"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="progress-item">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                            <span>Ishlatilgan</span>
+                            <span>{{ used_codes|default:0 }}</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: {% if total_codes > 0 %}{{ used_codes|mul:100|div:total_codes }}{% else %}0{% endif %}%; background: var(--primary);"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="progress-item">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                            <span>Muddati tugagan</span>
+                            <span>{{ expired_codes|default:0 }}</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: {% if total_codes > 0 %}{{ expired_codes|mul:100|div:total_codes }}{% else %}0{% endif %}%; background: var(--warning);"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Eng Faol Telefon Raqamlar -->
+        <div class="modern-card">
+            <div class="card-header">
+                <h3 style="margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="fas fa-phone"></i>
+                    Eng Faol Telefon Raqamlar
+                </h3>
+            </div>
+            <div class="card-body">
+                {% if top_phones %}
+                    <div class="table-responsive">
+                        <table class="modern-table">
+                            <thead>
+                                <tr>
+                                    <th>Telefon Raqam</th>
+                                    <th>Urinishlar</th>
+                                    <th>Faollik Darajasi</th>
+                                    <th>Holat</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for phone in top_phones %}
+                                <tr>
+                                    <td>
+                                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                            <div style="width: 8px; height: 8px; background: var(--primary); border-radius: 50%;"></div>
+                                            <code style="background: var(--bg-tertiary); padding: 0.25rem 0.5rem; border-radius: 4px; font-weight: 600;">{{ phone.phone_number }}</code>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span style="font-family: 'JetBrains Mono', monospace; color: var(--primary); font-weight: 600; font-size: 1.1rem;">{{ phone.count }}</span>
+                                    </td>
+                                    <td>
+                                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                            <div style="width: 100px; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden;">
+                                                {% if phone.count > 20 %}
+                                                    <div style="width: 100%; height: 100%; background: var(--danger); transition: var(--transition);"></div>
+                                                {% elif phone.count > 10 %}
+                                                    <div style="width: {{ phone.count|mul:5 }}%; height: 100%; background: var(--warning); transition: var(--transition);"></div>
+                                                {% else %}
+                                                    <div style="width: {{ phone.count|mul:10 }}%; height: 100%; background: var(--success); transition: var(--transition);"></div>
+                                                {% endif %}
+                                            </div>
+                                            <span style="font-size: 0.8rem; color: var(--text-muted);">
+                                                {% if phone.count > 20 %}Juda Yuqori{% elif phone.count > 10 %}Yuqori{% else %}Normal{% endif %}
+                                            </span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        {% if phone.count > 20 %}
+                                            <span class="badge badge-danger">
+                                                <i class="fas fa-fire"></i> Juda Faol
+                                            </span>
+                                        {% elif phone.count > 10 %}
+                                            <span class="badge badge-warning">
+                                                <i class="fas fa-exclamation-triangle"></i> Faol
+                                            </span>
+                                        {% else %}
+                                            <span class="badge badge-success">
+                                                <i class="fas fa-check"></i> Normal
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div style="text-align: center; padding: 2rem; color: var(--text-muted);">
+                        <i class="fas fa-phone-slash" style="font-size: 3rem; margin-bottom: 1rem; opacity: 0.3;"></i>
+                        <p>Hozircha telefon urinishlari yo'q</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Eksport Tugmalari -->
+        <div class="modern-card" style="margin-top: 2rem;">
+            <div class="card-header">
+                <h3 style="margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="fas fa-download"></i>
+                    Hisobotlar va Eksport
+                </h3>
+            </div>
+            <div class="card-body">
+                <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                    <a href="{% url 'admin:api_export_statistics' %}" class="modern-btn btn-primary">
+                        <i class="fas fa-file-csv"></i>
+                        Statistikani Eksport Qilish
+                    </a>
+                    
+                    <a href="{% url 'admin:api_generate_report' %}" class="modern-btn btn-secondary">
+                        <i class="fas fa-file-pdf"></i>
+                        Batafsil Hisobot
+                    </a>
+                    
+                    <button onclick="printStatistics()" class="modern-btn btn-outline">
+                        <i class="fas fa-print"></i>
+                        Chop Etish
+                    </button>
+                    
+                    <button onclick="refreshStatistics()" class="modern-btn btn-info">
+                        <i class="fas fa-sync-alt"></i>
+                        Yangilash
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.stat-card {
+    padding: 1.5rem;
+    border-radius: var(--radius);
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    box-shadow: var(--shadow-sm);
+    transition: var(--transition);
+}
+
+.stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+}
+
+.stat-icon {
+    font-size: 2rem;
+    opacity: 0.8;
+}
+
+.stat-content {
+    flex: 1;
+}
+
+.stat-number {
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 0.25rem;
+}
+
+.stat-label {
+    font-size: 0.875rem;
+    opacity: 0.9;
+}
+
+.stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--border-light);
+}
+
+.stat-row:last-child {
+    border-bottom: none;
+}
+
+.progress-item {
+    margin-bottom: 1rem;
+}
+
+.progress-item:last-child {
+    margin-bottom: 0;
+}
+
+.progress-bar {
+    width: 100%;
+    height: 8px;
+    background: var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    transition: width 0.3s ease;
+    border-radius: 4px;
+}
+
+.badge {
+    padding: 0.25rem 0.75rem;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.badge-success {
+    background: rgba(16, 185, 129, 0.1);
+    color: var(--success);
+}
+
+.badge-warning {
+    background: rgba(245, 158, 11, 0.1);
+    color: var(--warning);
+}
+
+.badge-danger {
+    background: rgba(239, 68, 68, 0.1);
+    color: var(--danger);
+}
+
+.modern-btn.btn-outline {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+}
+
+.modern-btn.btn-outline:hover {
+    background: var(--bg-secondary);
+    border-color: var(--primary);
+}
+</style>
+
+<script>
+function printStatistics() {
+    window.print();
+}
+
+function refreshStatistics() {
+    location.reload();
+}
+
+// Auto refresh every 5 minutes
+setInterval(function() {
+    const refreshBtn = document.querySelector('[onclick="refreshStatistics()"]');
+    if (refreshBtn) {
+        refreshBtn.innerHTML = '<i class="fas fa-sync-alt fa-spin"></i> Yangilanmoqda...';
+        setTimeout(() => {
+            location.reload();
+        }, 1000);
+    }
+}, 300000); // 5 minutes
+
+// Page load animation
+document.addEventListener('DOMContentLoaded', function() {
+    const statCards = document.querySelectorAll('.stat-card');
+    statCards.forEach((card, index) => {
+        card.style.opacity = '0';
+        card.style.transform = 'translateY(20px)';
+        setTimeout(() => {
+            card.style.transition = 'all 0.5s ease';
+            card.style.opacity = '1';
+            card.style.transform = 'translateY(0)';
+        }, index * 100);
+    });
+    
+    console.log('📊 Statistika sahifasi tayyor!');
+});
+</script>
+{% endblock %}

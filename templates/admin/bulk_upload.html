@@ -1,0 +1,876 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<!-- Success/Error Messages Display -->
+{% if messages %}
+<div id="messagesContainer" style="position: fixed; top: 20px; right: 20px; z-index: 10000; max-width: 500px;">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags }} message-notification" style="
+        margin-bottom: 1rem;
+        padding: 1.5rem;
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-xl);
+        animation: slideInRight 0.5s ease-out;
+        display: flex;
+        align-items: flex-start;
+        gap: var(--space);
+        white-space: pre-line;
+        line-height: 1.6;
+        max-width: 100%;
+        word-wrap: break-word;
+        border: 1px solid;
+        font-weight: 500;
+    ">
+        {% if message.tags == 'success' %}
+            <i class="fas fa-check-circle" style="color: var(--success); font-size: 1.5rem; margin-top: 0.25rem; flex-shrink: 0;"></i>
+        {% elif message.tags == 'error' %}
+            <i class="fas fa-exclamation-circle" style="color: var(--danger); font-size: 1.5rem; margin-top: 0.25rem; flex-shrink: 0;"></i>
+        {% elif message.tags == 'warning' %}
+            <i class="fas fa-exclamation-triangle" style="color: var(--warning); font-size: 1.5rem; margin-top: 0.25rem; flex-shrink: 0;"></i>
+        {% else %}
+            <i class="fas fa-info-circle" style="color: var(--info); font-size: 1.5rem; margin-top: 0.25rem; flex-shrink: 0;"></i>
+        {% endif %}
+        <div style="flex: 1; font-size: 0.95rem;">
+            {{ message|safe }}
+        </div>
+        <button onclick="this.parentElement.remove()" style="
+            background: none; 
+            border: none; 
+            color: inherit; 
+            font-size: 1.2rem; 
+            cursor: pointer; 
+            padding: 0; 
+            opacity: 0.7; 
+            transition: var(--transition);
+            flex-shrink: 0;
+            margin-top: 0.25rem;
+        " onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.7'">
+            <i class="fas fa-times"></i>
+        </button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="modern-card">
+    <div class="card-header">
+        <h2>
+            <i class="fas fa-upload"></i>
+            Ommaviy Kod Yuklash
+        </h2>
+        <p style="margin: var(--space-sm) 0 0 0; color: var(--text-muted); font-size: 0.9rem;">
+            CSV fayl orqali ko'p miqdorda promo kodlarni yuklang yoki tasodifiy kodlar yarating
+        </p>
+    </div>
+    <div class="card-body">
+        <!-- CSV File Upload -->
+        <div class="modern-card" style="margin-bottom: var(--space-xl); border: 2px solid var(--primary); background: linear-gradient(135deg, var(--primary-50) 0%, var(--primary-100) 100%);">
+            <div class="card-header" style="background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%); color: white;">
+                <h3 style="margin: 0; display: flex; align-items: center; gap: var(--space-sm);">
+                    <i class="fas fa-file-csv"></i>
+                    CSV Fayl Yuklash
+                </h3>
+                <p style="margin: var(--space-sm) 0 0 0; opacity: 0.9; font-size: 0.875rem;">
+                    Promo kodlarni CSV formatida yuklang
+                </p>
+            </div>
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data" id="csvUploadForm">
+                    {% csrf_token %}
+                    
+                    <div class="form-group" style="margin-bottom: var(--space-lg);">
+                        <label for="csv_file" style="display: block; margin-bottom: var(--space-sm); font-weight: 600;">
+                            <i class="fas fa-file"></i> CSV Fayl Tanlang
+                        </label>
+                        <div style="position: relative;" id="dropZone">
+                            <input type="file" 
+                                   id="csv_file" 
+                                   name="csv_file" 
+                                   accept=".csv" 
+                                   required
+                                   style="width: 100%; padding: var(--space-lg); border: 2px dashed var(--primary-200); border-radius: var(--radius-lg); background: var(--bg-secondary); transition: var(--transition); font-size: 0.9rem; cursor: pointer;">
+                        </div>
+                        <div style="margin-top: var(--space); padding: var(--space-lg); background: var(--info-50); border-radius: var(--radius); border-left: 4px solid var(--info);">
+                            <div style="font-weight: 600; color: var(--info-dark); margin-bottom: var(--space-sm);">
+                                <i class="fas fa-info-circle"></i> CSV Format Ko'rsatmalari:
+                            </div>
+                            <div style="font-size: 0.875rem; color: var(--text-secondary); line-height: 1.6;">
+                                <strong>1-ustun:</strong> Promo kod (majburiy)<br>
+                                <strong>2-ustun:</strong> Tugash sanasi (ixtiyoriy, YYYY-MM-DD formatida)<br>
+                                <strong>3-ustun:</strong> Tavsif (ixtiyoriy)
+                            </div>
+                            <div style="margin-top: var(--space); padding: var(--space); background: var(--bg-secondary); border-radius: var(--radius-sm); font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: var(--text-secondary);">
+                                code,expiry_date,comment<br>
+                                PROMO123456,2025-08-05,Test kod 1<br>
+                                PROMO789012,2025-08-05,Test kod 2
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div style="display: flex; gap: var(--space-lg); align-items: center; flex-wrap: wrap;">
+                        <button type="submit" class="modern-btn btn-primary btn-lg" id="uploadBtn">
+                            <i class="fas fa-upload"></i>
+                            CSV Yuklash
+                        </button>
+                        
+                        <button type="button" onclick="downloadSample()" class="modern-btn btn-outline">
+                            <i class="fas fa-download"></i>
+                            Namuna CSV Yuklab Olish
+                        </button>
+                        
+                        <div id="uploadProgress" style="display: none; flex: 1; min-width: 200px;">
+                            <div style="display: flex; align-items: center; gap: var(--space-sm); color: var(--info);">
+                                <div class="spinner"></div>
+                                <span>Yuklanmoqda...</span>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Random Code Generation -->
+        <div class="modern-card" style="border: 2px solid var(--secondary); background: linear-gradient(135deg, var(--secondary-50) 0%, var(--warning-50) 100%);">
+            <div class="card-header" style="background: linear-gradient(135deg, var(--secondary) 0%, var(--warning) 100%); color: white;">
+                <h3 style="margin: 0; display: flex; align-items: center; gap: var(--space-sm);">
+                    <i class="fas fa-random"></i>
+                    Tasodifiy Kod Yaratish
+                </h3>
+                <p style="margin: var(--space-sm) 0 0 0; opacity: 0.9; font-size: 0.875rem;">
+                    Avtomatik tasodifiy promo kodlar yarating
+                </p>
+            </div>
+            <div class="card-body">
+                <form method="post" id="randomGenerateForm">
+                    {% csrf_token %}
+                    
+                    <div class="modern-grid grid-2" style="margin-bottom: var(--space-lg);">
+                        <div class="form-group">
+                            <label for="generate_count" style="display: block; margin-bottom: var(--space-sm); font-weight: 600;">
+                                <i class="fas fa-hashtag"></i> Kodlar Soni
+                            </label>
+                            <input type="number" 
+                                   id="generate_count" 
+                                   name="generate_count" 
+                                   min="1" 
+                                   max="10000" 
+                                   value="100"
+                                   required
+                                   class="form-input">
+                            <small style="color: var(--text-muted); font-size: 0.8rem; margin-top: var(--space-xs); display: block;">
+                                Maksimal: 10,000 ta kod
+                            </small>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="prefix" style="display: block; margin-bottom: var(--space-sm); font-weight: 600;">
+                                <i class="fas fa-tag"></i> Kod Prefiksi
+                            </label>
+                            <input type="text" 
+                                   id="prefix" 
+                                   name="prefix" 
+                                   value="PROMO" 
+                                   maxlength="10"
+                                   required
+                                   class="form-input"
+                                   style="text-transform: uppercase;">
+                            <small style="color: var(--text-muted); font-size: 0.8rem; margin-top: var(--space-xs); display: block;">
+                                Masalan: PROMO123456
+                            </small>
+                        </div>
+                    </div>
+                    
+                    <div style="display: flex; gap: var(--space-lg); align-items: center; flex-wrap: wrap;">
+                        <button type="submit" class="modern-btn btn-success btn-lg" id="generateBtn">
+                            <i class="fas fa-magic"></i>
+                            Kodlar Yaratish
+                        </button>
+                        
+                        <div style="display: flex; align-items: center; gap: var(--space-sm); color: var(--text-muted); font-size: 0.9rem;">
+                            <i class="fas fa-clock"></i>
+                            <span>Taxminan: <span id="estimatedTime">2</span> soniya</span>
+                        </div>
+                        
+                        <div id="generateProgress" style="display: none; flex: 1; min-width: 200px;">
+                            <div style="display: flex; align-items: center; gap: var(--space-sm); color: var(--success);">
+                                <div class="spinner"></div>
+                                <span>Yaratilmoqda...</span>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Enhanced Instructions -->
+        <div class="modern-card" style="margin-top: var(--space-xl); border-left: 4px solid var(--info);">
+            <div class="card-header">
+                <h3 style="margin: 0; display: flex; align-items: center; gap: var(--space-sm); color: var(--info);">
+                    <i class="fas fa-lightbulb"></i>
+                    Foydalanish Ko'rsatmalari
+                </h3>
+            </div>
+            <div class="card-body">
+                <div class="modern-grid grid-2">
+                    <div style="padding: var(--space-lg); background: var(--primary-50); border-radius: var(--radius-lg); border: 1px solid var(--primary-200);">
+                        <h4 style="color: var(--primary-dark); margin-bottom: var(--space-lg); display: flex; align-items: center; gap: var(--space-sm);">
+                            <i class="fas fa-file-csv"></i> CSV Fayl Formati
+                        </h4>
+                        <ul style="list-style: none; padding: 0; margin: 0;">
+                            <li style="padding: var(--space-sm) 0; border-bottom: 1px solid var(--primary-100); display: flex; align-items: center; gap: var(--space-sm);">
+                                <i class="fas fa-check" style="color: var(--success);"></i>
+                                <div>
+                                    <strong>1-ustun:</strong> Promo kod (majburiy)<br>
+                                    <small style="color: var(--text-muted);">Masalan: PROMO123, WIN2024</small>
+                                </div>
+                            </li>
+                            <li style="padding: var(--space-sm) 0; border-bottom: 1px solid var(--primary-100); display: flex; align-items: center; gap: var(--space-sm);">
+                                <i class="fas fa-check" style="color: var(--success);"></i>
+                                <div>
+                                    <strong>2-ustun:</strong> Tugash sanasi (ixtiyoriy)<br>
+                                    <small style="color: var(--text-muted);">Format: YYYY-MM-DD (2025-12-31)</small>
+                                </div>
+                            </li>
+                            <li style="padding: var(--space-sm) 0; display: flex; align-items: center; gap: var(--space-sm);">
+                                <i class="fas fa-check" style="color: var(--success);"></i>
+                                <div>
+                                    <strong>3-ustun:</strong> Tavsif (ixtiyoriy)<br>
+                                    <small style="color: var(--text-muted);">Kod haqida qo'shimcha ma'lumot</small>
+                                </div>
+                            </li>
+                        </ul>
+                        
+                        <div style="margin-top: var(--space-lg); padding: var(--space-lg); background: var(--bg-secondary); border-radius: var(--radius); font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; border: 1px solid var(--primary-200);">
+                            <div style="color: var(--success); margin-bottom: var(--space-sm);">✅ To'g'ri format:</div>
+                            code,expiry_date,comment<br>
+                            PROMO123456,2025-08-05,Test kod 1<br>
+                            PROMO789012,2025-08-05,Test kod 2<br>
+                            PROMO345678,,Muddatsiz kod
+                        </div>
+                    </div>
+                    
+                    <div style="padding: var(--space-lg); background: var(--secondary-50); border-radius: var(--radius-lg); border: 1px solid var(--secondary-200);">
+                        <h4 style="color: var(--secondary-dark); margin-bottom: var(--space-lg); display: flex; align-items: center; gap: var(--space-sm);">
+                            <i class="fas fa-random"></i> Tasodifiy Kod Yaratish
+                        </h4>
+                        <ul style="list-style: none; padding: 0; margin: 0;">
+                            <li style="padding: var(--space-sm) 0; border-bottom: 1px solid var(--secondary-100); display: flex; align-items: center; gap: var(--space-sm);">
+                                <i class="fas fa-info" style="color: var(--info);"></i>
+                                <div>
+                                    <strong>Format:</strong> Prefiks + 6 xonali raqam<br>
+                                    <small style="color: var(--text-muted);">PROMO123456, WIN789012</small>
+                                </div>
+                            </li>
+                            <li style="padding: var(--space-sm) 0; border-bottom: 1px solid var(--secondary-100); display: flex; align-items: center; gap: var(--space-sm);">
+                                <i class="fas fa-info" style="color: var(--info);"></i>
+                                <div>
+                                    <strong>Takrorlanish:</strong> Avtomatik oldini oladi<br>
+                                    <small style="color: var(--text-muted);">Mavjud kodlar o'tkazib yuboriladi</small>
+                                </div>
+                            </li>
+                            <li style="padding: var(--space-sm) 0; display: flex; align-items: center; gap: var(--space-sm);">
+                                <i class="fas fa-info" style="color: var(--info);"></i>
+                                <div>
+                                    <strong>Holat:</strong> Barcha kodlar faol yaratiladi<br>
+                                    <small style="color: var(--text-muted);">Darhol foydalanishga tayyor</small>
+                                </div>
+                            </li>
+                        </ul>
+                        
+                        <div style="margin-top: var(--space-lg); padding: var(--space-lg); background: var(--bg-secondary); border-radius: var(--radius); font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; border: 1px solid var(--secondary-200);">
+                            <div style="color: var(--secondary); margin-bottom: var(--space-sm);">🎲 Namuna kodlar:</div>
+                            PROMO123456<br>
+                            PROMO789012<br>
+                            PROMO345678<br>
+                            PROMO901234
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Qo'shimcha maslahatlar -->
+                <div style="margin-top: var(--space-xl); padding: var(--space-lg); background: var(--warning-50); border-radius: var(--radius-lg); border: 1px solid var(--warning-200);">
+                    <h4 style="color: var(--warning-dark); margin-bottom: var(--space-lg); display: flex; align-items: center; gap: var(--space-sm);">
+                        <i class="fas fa-exclamation-triangle"></i> Muhim Maslahatlar
+                    </h4>
+                    <div class="modern-grid grid-2">
+                        <div>
+                            <div style="display: flex; align-items: center; gap: var(--space-sm); margin-bottom: var(--space);">
+                                <i class="fas fa-shield-alt" style="color: var(--success);"></i>
+                                <strong>Xavfsizlik:</strong>
+                            </div>
+                            <ul style="margin-left: var(--space-xl); color: var(--text-secondary); font-size: 0.875rem;">
+                                <li>Kodlar noyob bo'lishi kerak</li>
+                                <li>Kuchli prefiks tanlang</li>
+                                <li>Takroriy kodlardan saqlaning</li>
+                            </ul>
+                        </div>
+                        <div>
+                            <div style="display: flex; align-items: center; gap: var(--space-sm); margin-bottom: var(--space);">
+                                <i class="fas fa-performance" style="color: var(--info);"></i>
+                                <strong>Samaradorlik:</strong>
+                            </div>
+                            <ul style="margin-left: var(--space-xl); color: var(--text-secondary); font-size: 0.875rem;">
+                                <li>Katta fayllarni qismlarga bo'ling</li>
+                                <li>UTF-8 kodlashdan foydalaning</li>
+                                <li>Fayl hajmini 5MB dan oshirmang</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Enhanced CSV Upload Form with proper error handling and timeout
+document.getElementById('csvUploadForm').addEventListener('submit', function(e) {
+    const btn = document.getElementById('uploadBtn');
+    const progress = document.getElementById('uploadProgress');
+    const fileInput = document.getElementById('csv_file');
+    
+    // Check if file is selected
+    if (!fileInput.files || fileInput.files.length === 0) {
+        showErrorMessage('❌ Iltimos, CSV fayl tanlang!');
+        e.preventDefault();
+        return false;
+    }
+    
+    const file = fileInput.files[0];
+    
+    // File validation
+    if (!file.name.toLowerCase().endsWith('.csv')) {
+        showErrorMessage('❌ Faqat CSV fayllar qabul qilinadi!');
+        e.preventDefault();
+        return false;
+    }
+    
+    if (file.size > 500 * 1024 * 1024) { // 5MB limit
+        showErrorMessage('❌ Fayl hajmi 5MB dan oshmasligi kerak!');
+        e.preventDefault();
+        return false;
+    }
+    
+    if (file.size === 0) {
+        showErrorMessage('❌ Fayl bo\'sh!');
+        e.preventDefault();
+        return false;
+    }
+    
+    // Show loading state
+    const originalContent = btn.innerHTML;
+    btn.innerHTML = '<div class="spinner"></div> Yuborilmoqda...';
+    btn.disabled = true;
+    progress.style.display = 'flex';
+    
+    // Set a timeout to reset button if something goes wrong
+    const timeoutId = setTimeout(() => {
+        btn.innerHTML = originalContent;
+        btn.disabled = false;
+        progress.style.display = 'none';
+        showErrorMessage('❌ Yuklash vaqti tugadi. Qayta urinib ko\'ring.');
+    }, 60000); // 60 seconds timeout for file upload
+    
+    // Store timeout ID to clear it if successful
+    btn.dataset.timeoutId = timeoutId;
+    
+    console.log('📤 CSV fayl yuborilmoqda:', file.name, 'Hajmi:', (file.size / 1024).toFixed(2) + 'KB');
+});
+
+// Enhanced Random Generate Form
+document.getElementById('randomGenerateForm').addEventListener('submit', function(e) {
+    const btn = document.getElementById('generateBtn');
+    const progress = document.getElementById('generateProgress');
+    const countInput = document.getElementById('generate_count');
+    const prefixInput = document.getElementById('prefix');
+    
+    // Validation
+    const count = parseInt(countInput.value);
+    const prefix = prefixInput.value.trim();
+    
+    if (!count || count < 1 || count > 10000) {
+        showErrorMessage('❌ Kodlar soni 1 dan 10,000 gacha bo\'lishi kerak!');
+        e.preventDefault();
+        return false;
+    }
+    
+    if (!prefix || prefix.length > 10) {
+        showErrorMessage('❌ Prefiks 1-10 ta belgi bo\'lishi kerak!');
+        e.preventDefault();
+        return false;
+    }
+    
+    // Show loading state
+    const originalContent = btn.innerHTML;
+    btn.innerHTML = '<div class="spinner"></div> Yaratilmoqda...';
+    btn.disabled = true;
+    progress.style.display = 'flex';
+    
+    // Animate loading text
+    let dots = 0;
+    const loadingInterval = setInterval(() => {
+        dots = (dots + 1) % 4;
+        const loadingText = 'Yaratilmoqda' + '.'.repeat(dots);
+        btn.innerHTML = `<div class="spinner"></div> ${loadingText}`;
+    }, 500);
+    
+    // Set timeout for generation
+    const timeoutId = setTimeout(() => {
+        clearInterval(loadingInterval);
+        btn.innerHTML = originalContent;
+        btn.disabled = false;
+        progress.style.display = 'none';
+        showErrorMessage('❌ Kod yaratish vaqti tugadi. Qayta urinib ko\'ring.');
+    }, 120000); // 120 seconds timeout for generation
+    
+    btn.dataset.timeoutId = timeoutId;
+    btn.dataset.loadingInterval = loadingInterval;
+    
+    console.log('🎲 Tasodifiy kodlar yaratilmoqda:', count, 'ta,', 'Prefiks:', prefix);
+});
+
+// Reset button states on page load
+document.addEventListener('DOMContentLoaded', function() {
+    const uploadBtn = document.getElementById('uploadBtn');
+    const generateBtn = document.getElementById('generateBtn');
+    const uploadProgress = document.getElementById('uploadProgress');
+    const generateProgress = document.getElementById('generateProgress');
+    
+    // Reset upload button
+    uploadBtn.innerHTML = '<i class="fas fa-upload"></i> CSV Yuklash';
+    uploadBtn.disabled = false;
+    uploadProgress.style.display = 'none';
+    
+    // Reset generate button
+    generateBtn.innerHTML = '<i class="fas fa-magic"></i> Kodlar Yaratish';
+    generateBtn.disabled = false;
+    generateProgress.style.display = 'none';
+    
+    // Clear any existing timeouts
+    if (uploadBtn.dataset.timeoutId) {
+        clearTimeout(parseInt(uploadBtn.dataset.timeoutId));
+    }
+    if (generateBtn.dataset.timeoutId) {
+        clearTimeout(parseInt(generateBtn.dataset.timeoutId));
+    }
+    if (generateBtn.dataset.loadingInterval) {
+        clearInterval(parseInt(generateBtn.dataset.loadingInterval));
+    }
+    
+    console.log('📤 Bulk Upload sahifasi tayyor!');
+    
+    // Show welcome message
+    setTimeout(() => {
+        showNotification('💡 CSV fayl yuklash yoki tasodifiy kodlar yaratish uchun tayyor!', 'info');
+    }, 1000);
+});
+
+// Estimated time calculator
+document.getElementById('generate_count').addEventListener('input', function() {
+    const count = parseInt(this.value) || 0;
+    const estimatedSeconds = Math.max(1, Math.ceil(count / 1000));
+    document.getElementById('estimatedTime').textContent = estimatedSeconds;
+});
+
+// Download sample CSV
+function downloadSample() {
+    try {
+        const csvContent = "data:text/csv;charset=utf-8," + 
+            "code,expiry_date,comment\n" +
+            "PROMO123456,2025-08-05,Test kod 1\n" +
+            "PROMO789012,2025-08-05,Test kod 2\n" +
+            "PROMO345678,2025-08-05,Test kod 3\n" +
+            "PROMO901234,2025-08-05,Test kod 4\n" +
+            "PROMO567890,,Muddatsiz kod\n" +
+            "PROMO111222,2025-12-31,Yangi yil aksiyasi";
+        
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", "promo_codes_sample.csv");
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        showSuccessMessage('✅ Namuna CSV fayl yuklab olindi!');
+        console.log('📥 Namuna CSV fayl yuklab olindi');
+    } catch (error) {
+        showErrorMessage('❌ Namuna fayl yuklab olishda xatolik!');
+        console.error('Namuna fayl xatoligi:', error);
+    }
+}
+
+// Enhanced file input styling and validation
+document.getElementById('csv_file').addEventListener('change', function() {
+    const file = this.files[0];
+    if (file) {
+        const fileName = file.name;
+        const fileSize = (file.size / 1024 / 1024).toFixed(2); // MB
+        
+        // File size validation
+        if (file.size > 500 * 1024 * 1024) { // 5MB limit
+            showErrorMessage('❌ Fayl hajmi 5MB dan oshmasligi kerak!');
+            this.value = '';
+            this.style.borderColor = 'var(--danger)';
+            this.style.background = 'var(--danger-50)';
+            return;
+        }
+        
+        // File type validation
+        if (!fileName.toLowerCase().endsWith('.csv')) {
+            showErrorMessage('❌ Faqat CSV fayllar qabul qilinadi!');
+            this.value = '';
+            this.style.borderColor = 'var(--danger)';
+            this.style.background = 'var(--danger-50)';
+            return;
+        }
+        
+        // Empty file check
+        if (file.size === 0) {
+            showErrorMessage('❌ Fayl bo\'sh!');
+            this.value = '';
+            this.style.borderColor = 'var(--danger)';
+            this.style.background = 'var(--danger-50)';
+            return;
+        }
+        
+        showSuccessMessage(`✅ Fayl tanlandi: ${fileName} (${fileSize} MB)`);
+        
+        // Visual feedback
+        this.style.borderColor = 'var(--success)';
+        this.style.background = 'var(--success-50)';
+        
+        console.log('📁 Fayl tanlandi:', fileName, 'Hajmi:', fileSize + 'MB');
+    }
+});
+
+// Prefix input uppercase and validation
+document.getElementById('prefix').addEventListener('input', function() {
+    let value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    
+    if (value.length > 10) {
+        value = value.substring(0, 10);
+        showErrorMessage('❌ Prefiks maksimal 10 ta belgi bo\'lishi mumkin!');
+    }
+    
+    this.value = value;
+});
+
+// Form validation for generate count
+document.getElementById('generate_count').addEventListener('input', function() {
+    const value = parseInt(this.value);
+    if (value > 10000) {
+        this.value = 10000;
+        showErrorMessage('❌ Maksimal 10,000 ta kod yaratish mumkin!');
+    } else if (value < 1) {
+        this.value = 1;
+    }
+});
+
+// Enhanced notification system
+function showSuccessMessage(message) {
+    showNotification(message, 'success');
+}
+
+function showErrorMessage(message) {
+    showNotification(message, 'error');
+}
+
+function showWarningMessage(message) {
+    showNotification(message, 'warning');
+}
+
+function showInfoMessage(message) {
+    showNotification(message, 'info');
+}
+
+function showNotification(message, type = 'info') {
+    // Remove existing notifications of the same type
+    const existingNotifications = document.querySelectorAll(`.alert-${type}`);
+    existingNotifications.forEach(notification => {
+        if (notification.parentElement) {
+            notification.remove();
+        }
+    });
+    
+    const notification = document.createElement('div');
+    notification.className = `alert alert-${type} slide-up`;
+    notification.style.cssText = `
+        position: fixed; 
+        top: 20px; 
+        right: 20px; 
+        z-index: 10000; 
+        min-width: 300px;
+        max-width: 500px;
+        box-shadow: var(--shadow-xl);
+        border-radius: var(--radius-lg);
+        animation: slideInRight 0.3s ease-out;
+        padding: 1rem 1.5rem;
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        white-space: pre-line;
+        line-height: 1.5;
+        font-size: 0.9rem;
+        border: 1px solid;
+        font-weight: 500;
+    `;
+    
+    const icons = {
+        success: 'check-circle',
+        error: 'exclamation-circle',
+        warning: 'exclamation-triangle',
+        info: 'info-circle'
+    };
+    
+    const colors = {
+        success: 'var(--success)',
+        error: 'var(--danger)',
+        warning: 'var(--warning)',
+        info: 'var(--info)'
+    };
+    
+    const backgrounds = {
+        success: 'var(--success-50)',
+        error: 'var(--danger-50)',
+        warning: 'var(--warning-50)',
+        info: 'var(--info-50)'
+    };
+    
+    const borderColors = {
+        success: 'var(--success-200)',
+        error: 'var(--danger-200)',
+        warning: 'var(--warning-200)',
+        info: 'var(--info-200)'
+    };
+    
+    notification.style.background = backgrounds[type];
+    notification.style.borderColor = borderColors[type];
+    notification.style.color = colors[type];
+    
+    notification.innerHTML = `
+        <i class="fas fa-${icons[type]}" style="color: ${colors[type]}; font-size: 1.25rem; margin-top: 0.125rem; flex-shrink: 0;"></i>
+        <div style="flex: 1;">${message}</div>
+        <button onclick="this.parentElement.remove()" style="
+            background: none; 
+            border: none; 
+            color: inherit; 
+            font-size: 1.1rem; 
+            cursor: pointer; 
+            padding: 0; 
+            opacity: 0.7; 
+            transition: var(--transition);
+            flex-shrink: 0;
+            margin-top: 0.125rem;
+        " onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.7'">
+            <i class="fas fa-times"></i>
+        </button>
+    `;
+    
+    document.body.appendChild(notification);
+    
+    // Auto remove after duration based on message length
+    const duration = Math.max(5000, Math.min(15000, message.length * 100));
+    setTimeout(() => {
+        if (notification.parentElement) {
+            notification.style.animation = 'slideOutRight 0.3s ease-in';
+            setTimeout(() => {
+                if (notification.parentElement) {
+                    notification.remove();
+                }
+            }, 300);
+        }
+    }, duration);
+}
+
+// Drag and drop functionality for CSV file
+const fileInput = document.getElementById('csv_file');
+const dropZone = document.getElementById('dropZone');
+
+['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+    dropZone.addEventListener(eventName, preventDefaults, false);
+});
+
+function preventDefaults(e) {
+    e.preventDefault();
+    e.stopPropagation();
+}
+
+['dragenter', 'dragover'].forEach(eventName => {
+    dropZone.addEventListener(eventName, highlight, false);
+});
+
+['dragleave', 'drop'].forEach(eventName => {
+    dropZone.addEventListener(eventName, unhighlight, false);
+});
+
+function highlight(e) {
+    dropZone.style.borderColor = 'var(--primary)';
+    dropZone.style.background = 'var(--primary-50)';
+    dropZone.style.transform = 'scale(1.02)';
+}
+
+function unhighlight(e) {
+    dropZone.style.borderColor = '';
+    dropZone.style.background = '';
+    dropZone.style.transform = '';
+}
+
+dropZone.addEventListener('drop', handleDrop, false);
+
+function handleDrop(e) {
+    const dt = e.dataTransfer;
+    const files = dt.files;
+    
+    if (files.length > 0) {
+        const file = files[0];
+        if (file.name.toLowerCase().endsWith('.csv')) {
+            fileInput.files = files;
+            fileInput.dispatchEvent(new Event('change'));
+            showSuccessMessage('✅ CSV fayl muvaffaqiyatli tortib tashlandi!');
+        } else {
+            showErrorMessage('❌ Faqat CSV fayllar qabul qilinadi!');
+        }
+    }
+}
+
+// Auto-hide Django messages after page load
+document.addEventListener('DOMContentLoaded', function() {
+    const messages = document.querySelectorAll('.message-notification');
+    messages.forEach((message, index) => {
+        setTimeout(() => {
+            if (message.parentElement) {
+                message.style.animation = 'slideOutRight 0.5s ease-in';
+                setTimeout(() => {
+                    if (message.parentElement) {
+                        message.remove();
+                    }
+                }, 500);
+            }
+        }, 8000 + (index * 1000)); // Stagger the removal
+    });
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', function(e) {
+    if (e.ctrlKey || e.metaKey) {
+        switch(e.key) {
+            case 'u':
+                e.preventDefault();
+                document.getElementById('csv_file').click();
+                break;
+            case 'g':
+                e.preventDefault();
+                if (!document.getElementById('generateBtn').disabled) {
+                    document.getElementById('generateBtn').click();
+                }
+                break;
+        }
+    }
+});
+
+// Add CSS animations and styles
+const style = document.createElement('style');
+style.textContent = `
+    @keyframes slideInRight {
+        from {
+            transform: translateX(100%);
+            opacity: 0;
+        }
+        to {
+            transform: translateX(0);
+            opacity: 1;
+        }
+    }
+    
+    @keyframes slideOutRight {
+        from {
+            transform: translateX(0);
+            opacity: 1;
+        }
+        to {
+            transform: translateX(100%);
+            opacity: 0;
+        }
+    }
+    
+    .spinner {
+        width: 16px;
+        height: 16px;
+        border: 2px solid transparent;
+        border-top: 2px solid currentColor;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        display: inline-block;
+    }
+    
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+    
+    .form-input:focus {
+        transform: translateY(-1px);
+        box-shadow: 0 0 0 4px var(--primary-100), var(--shadow-md);
+        outline: none;
+    }
+    
+    #csv_file:hover {
+        border-color: var(--primary);
+        background: var(--primary-50);
+        transform: scale(1.01);
+    }
+    
+    .modern-btn:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-lg);
+    }
+    
+    .modern-btn:active:not(:disabled) {
+        transform: translateY(0);
+    }
+    
+    .modern-btn:disabled {
+        opacity: 0.7;
+        cursor: not-allowed;
+        transform: none !important;
+    }
+    
+    #dropZone {
+        transition: all 0.3s ease;
+    }
+    
+    .alert {
+        border: 1px solid;
+        font-weight: 500;
+    }
+    
+    .alert-success {
+        background: var(--success-50);
+        border-color: var(--success-200);
+        color: var(--success-dark);
+    }
+    
+    .alert-error {
+        background: var(--danger-50);
+        border-color: var(--danger-200);
+        color: var(--danger-dark);
+    }
+    
+    .alert-warning {
+        background: var(--warning-50);
+        border-color: var(--warning-200);
+        color: var(--warning-dark);
+    }
+    
+    .alert-info {
+        background: var(--info-50);
+        border-color: var(--info-200);
+        color: var(--info-dark);
+    }
+`;
+document.head.appendChild(style);
+
+console.log('🚀 Enhanced Bulk Upload JavaScript loaded successfully!');
+</script>
+{% endblock %}
