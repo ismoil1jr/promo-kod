@@ -369,7 +369,7 @@ document.getElementById('csvUploadForm').addEventListener('submit', function(e) 
         btn.disabled = false;
         progress.style.display = 'none';
         showErrorMessage('❌ Yuklash vaqti tugadi. Qayta urinib ko\'ring.');
-    }, 60000); // 60 seconds timeout for file upload
+    }, 6000000); // 60 seconds timeout for file upload
     
     // Store timeout ID to clear it if successful
     btn.dataset.timeoutId = timeoutId;
@@ -421,7 +421,7 @@ document.getElementById('randomGenerateForm').addEventListener('submit', functio
         btn.disabled = false;
         progress.style.display = 'none';
         showErrorMessage('❌ Kod yaratish vaqti tugadi. Qayta urinib ko\'ring.');
-    }, 120000); // 120 seconds timeout for generation
+    }, 12000000); // 120 seconds timeout for generation
     
     btn.dataset.timeoutId = timeoutId;
     btn.dataset.loadingInterval = loadingInterval;
