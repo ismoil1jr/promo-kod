@@ -5,9 +5,6 @@ from decouple import config
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
-BASE_DIR = Path(__file__).resolve().parent.parent
-
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
@@ -64,12 +61,18 @@ TEMPLATES = [
 WSGI_APPLICATION = 'sms_promo_bot.wsgi.application'
 
 # Database
+# settings.py
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'promo_db',      # PostgreSQL bazangiz nomi
+        'USER': 'postgres',    # PostgreSQL user nomi
+        'PASSWORD': '123',      # PostgreSQL parol
+        'HOST': '45.138.159.189',      # agar server boshqa joyda bo‘lsa IP yoziladi
+        'PORT': '5432',           # PostgreSQL default port
     }
 }
+
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
