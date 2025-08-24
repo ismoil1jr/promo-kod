@@ -57,6 +57,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'sms_promo_bot.wsgi.application'
 
+# Database
 # settings.py
 DATABASES = {
     'default': {
@@ -107,26 +108,20 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # REST Framework settings
 REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework.authentication.TokenAuthentication',
+    ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.AllowAny',
     ],
-    'DEFAULT_RENDERER_CLASSES': [
-        'rest_framework.renderers.JSONRenderer',
-    ],
 }
+TIME_ZONE = "Asia/Tashkent"
+USE_TZ = True
 
-# CORS settings
-CORS_ALLOW_ALL_ORIGINS = True
+# settings.py
+PLAYMOBILE_BASE_URL = "https://send.smsxabar.uz/broker-api"
+PLAYMOBILE_USERNAME = "superbaraban"
+PLAYMOBILE_PASSWORD = "oC%1Xq*№.)|*8q"
 
-# SMS API settings
-SMS_API_URL = config('SMS_API_URL', default='https://api.sms.uz/api/v1/send')
-SMS_API_TOKEN = config('SMS_API_TOKEN', default='your-sms-api-token')
-SMS_FROM_NUMBER = config('SMS_FROM_NUMBER', default='1005')
-
-# Rate limiting settings
-RATELIMIT_ENABLE = True
-MAX_ATTEMPTS_PER_PHONE = 5
-RATE_LIMIT_PERIOD = 3600  # 1 hour in seconds
-
-# Admin settings
-ADMIN_PASSWORD = config('ADMIN_PASSWORD', default='admin123')
+# Servis raqam (originator)
+SERVICE_ORIGINATOR = "2600"

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?><sms-request version="1.0">
+<message country="Uzbekistan" id="239428301" keyword="null" message-count="1" msisdn="998901234567" operator="ums" partner="null" service-number="2600" submit-date="2025-08-14 11:41:04">
+<content type="text/plain">
+    test
+</content>
+</message>  
+……
+    <message country="Uzbekistan" id="239428285" keyword="null" message-count="1" msisdn="998901234567 " operator="logica-smppbx" partner="null" service-number="2600" submit-date="2025-08-14 11:41:02">
+
+<content type="text/plain">
+    test2
+</content>
+
+</message>
+</sms-request>

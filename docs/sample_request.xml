@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<messages>
+    <message>
+        <recipient>+998901112233</recipient>
+        <message-id>00001</message-id>
+        <sms>
+            <originator>2600</originator>
+            <content>
+                <text>707DOTAS</text>
+            </content>
+        </sms>
+    </message>
+    <message>
+        <recipient>+998907777777</recipient>
+        <message-id>00002</message-id>
+        <sms>
+            <originator>2600</originator>
+            <content>
+                <text>PROMO2025</text>
+            </content>
+        </sms>
+    </message>
+    <message>
+        <recipient>+998933334455</recipient>
+        <message-id>00003</message-id>
+        <sms>
+            <originator>2600</originator>
+            <content>
+                <text>AKSIYA999</text>
+            </content>
+        </sms>
+    </message>
+</messages>

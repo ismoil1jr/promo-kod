@@ -1,172 +1,251 @@
+# views.py (TO'LIQ YANGILANGAN)
+
+import json
+import uuid
+import logging
+import re
+from datetime import timedelta
+
+import requests
+import xml.etree.ElementTree as ET
+import xmltodict
+
+from django.conf import settings
+from django.db.models import Count
+from django.http import JsonResponse, HttpResponse
+from django.shortcuts import render
+from django.utils import timezone
+from django.views import View
+from django.views.decorators.csrf import csrf_exempt
+from django.utils.decorators import method_decorator
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from django.utils import timezone
-from django.conf import settings
-from django.db.models import Count
-from django_ratelimit.decorators import ratelimit
-from django.utils.decorators import method_decorator
-from django.shortcuts import render
-from datetime import timedelta
-import httpx
-import logging
-import re
 
-from .models import PromoCode, SMSAttempt, PhoneNumberBlock, Winner
-from .serializers import SMSRequestSerializer, SMSAttemptSerializer, WinnerSerializer
-from .services import SMSService, RateLimitService, PromoCodeService
+from .models import (
+    PromoCode,
+    SMSAttempt,
+    PhoneNumberBlock,
+    Winner,
+    SystemSettings,
+    OutgoingSMS,
+)
 
 logger = logging.getLogger(__name__)
 
-class SMSWebhookView(APIView):
-    """SMS provider dan kelgan webhook so'rovlarini qayta ishlash"""
-    
-    @method_decorator(ratelimit(key='ip', rate='100/m', method='POST'))
-    def post(self, request):
+# --- YORDAMCHI FUNKSIYALAR ---
+
+def _normalize_phone(msisdn: str) -> str:
+    """Raqamni '9989XXXXXXXX' ko'rinishida tozalash."""
+    if not msisdn:
+        return msisdn
+    digits = re.sub(r"[^\d]", "", msisdn)
+    if digits.startswith("998"):
+        return digits
+    # Agar 9xx... bo'lsa, oldiga 998 qo'shamiz
+    if len(digits) == 9 and digits.startswith("9"):
+        return f"998{digits}"
+    # +998 bilan kelsa
+    if digits.startswith("998") and len(digits) == 12:
+        return digits
+    return digits
+
+
+def _pm_send_sms(recipient: str, text: str, message_id: str | None = None, ttl_seconds: int = 300) -> dict:
+    """
+    Play Mobile API orqali SMS yuborish.
+    Docs: POST {BASE}/send  (Basic Auth)
+    """
+    base = getattr(settings, "PLAYMOBILE_BASE_URL", "https://send.smsxabar.uz/broker-api")
+    username = getattr(settings, "PLAYMOBILE_USERNAME", "")
+    password = getattr(settings, "PLAYMOBILE_PASSWORD", "")
+    originator = getattr(settings, "SERVICE_ORIGINATOR", "2600")
+
+    if not message_id:
+        message_id = f"app-{uuid.uuid4().hex[:12]}"
+
+    payload = {
+        # umumiy sms sozlamalari (xohlasang umumiy "sms" bo'limini ham berish mumkin)
+        "messages": [
+            {
+                "recipient": recipient,
+                "message-id": message_id,
+                "sms": {
+                    "originator": originator,
+                    "ttl": str(ttl_seconds),
+                    "content": {"text": text},
+                },
+            }
+        ]
+    }
+
+    url = f"{base}/send"
+    try:
+        r = requests.post(url, auth=(username, password), json=payload, timeout=15)
+        r.raise_for_status()
+        # Play Mobile “Request is received.” matnini body’da qaytaradi
         try:
-            # SMS provider dan kelgan ma'lumotlarni olish
-            phone_number = request.data.get('from', '').strip()
-            message = request.data.get('text', '').strip()
-            
-            if not phone_number or not message:
-                return Response({
-                    'error': 'Telefon raqam yoki xabar yo\'q'
-                }, status=status.HTTP_400_BAD_REQUEST)
-            
-            # Telefon raqamni tozalash
-            phone_number = self.clean_phone_number(phone_number)
-            
-            # Rate limiting tekshirish
-            rate_limit_service = RateLimitService()
-            if rate_limit_service.is_blocked(phone_number):
-                response_message = "⚠️ Ko'p urinish, keyinroq urinib ko'ring."
-                self.log_attempt(phone_number, message, False, response_message, request)
-                self.send_sms_response(phone_number, response_message)
-                return Response({'message': 'Blocked'})
-            
-            # Promo kodni ajratib olish
-            promo_code = self.extract_promo_code(message)
-            if not promo_code:
-                response_message = "❌ Kod noto'g'ri formatda, qayta urinib ko'ring."
-                self.log_attempt(phone_number, message, False, response_message, request)
-                rate_limit_service.increment_attempts(phone_number)
-                self.send_sms_response(phone_number, response_message)
-                return Response({'message': 'Invalid format'})
-            
-            # Promo kodni tekshirish va ishlatish
-            promo_service = PromoCodeService()
-            result = promo_service.validate_and_use_code(promo_code, phone_number)
-            
-            # Natijaga qarab javob tayyorlash
-            if result['success']:
-                response_message = "✅ Tabriklaymiz, siz ishtirokchisiz!"
-                rate_limit_service.reset_attempts(phone_number)
-                
-                # G'olibni qo'shish (agar kerak bo'lsa)
-                try:
-                    used_promo = PromoCode.objects.get(code=promo_code, status='used')
-                    Winner.objects.get_or_create(
-                        phone_number=phone_number,
-                        promo_code=used_promo,
-                        defaults={
-                            'prize_description': 'Ishtirokchi',
-                            'is_notified': True
-                        }
-                    )
-                except PromoCode.DoesNotExist:
-                    pass
-                    
-            else:
-                response_message = f"❌ {result['message']}"
-                rate_limit_service.increment_attempts(phone_number)
-            
-            # Urinishni loglash
-            self.log_attempt(phone_number, promo_code, result['success'], response_message, request)
-            
-            # SMS javob yuborish
-            self.send_sms_response(phone_number, response_message)
-            
-            return Response({
-                'success': result['success'],
-                'message': response_message
-            })
-            
+            data = r.json()
+        except Exception:
+            data = {"raw": r.text}
+        # Outgoing log
+        try:
+            OutgoingSMS.objects.create(
+                recipient=recipient,
+                message_id=message_id,
+                originator=originator,
+                text=text,
+            )
         except Exception as e:
-            logger.error(f"SMS webhook error: {str(e)}")
-            return Response({
-                'error': 'Server xatoligi'
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-    
-    def clean_phone_number(self, phone):
-        """Telefon raqamni tozalash"""
-        phone = re.sub(r'[^\d+]', '', phone)
-        if phone.startswith('998'):
-            phone = '+' + phone
-        elif phone.startswith('8') and len(phone) == 10:
-            phone = '+998' + phone[1:]
-        return phone
-    
-    def extract_promo_code(self, message):
-        """Xabardan promo kodni ajratib olish"""
-        # Faqat harflar va raqamlarni qoldirish
-        code = re.sub(r'[^A-Za-z0-9]', '', message.upper())
-        return code if len(code) >= 4 else None
-    
-    def log_attempt(self, phone, code, success, response, request):
-        """Urinishni bazaga yozish"""
-        SMSAttempt.objects.create(
-            phone_number=phone,
-            promo_code=code,
-            is_successful=success,
-            response_message=response,
-            ip_address=self.get_client_ip(request)
-        )
-    
-    def get_client_ip(self, request):
-        """Mijozning IP manzilini olish"""
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0]
+            logger.warning(f"OutgoingSMS log yozilmadi: {e}")
+
+        return {"ok": True, "pm_response": data}
+    except requests.RequestException as e:
+        logger.error(f"PlayMobile send error: {e}")
+        return {"ok": False, "error": str(e)}
+
+
+def _build_reply_for_code(promo: PromoCode, phone: str) -> tuple[str, bool]:
+    """
+    PromoCode ga qarab foydalanuvchiga yuboriladigan matn va success flagini qaytaradi.
+    """
+    # Muddati tugagan bo'lsa, modeldagi is_valid() o'zi 'expired' ga o'zgartiradi
+    if not promo.is_valid():
+        return "Kechirasiz, kod muddati tugagan yoki faol emas.", False
+
+    # Koddan foydalanish (lock)
+    if not promo.use_code(phone_number=phone):
+        return "Kechirasiz, kod allaqachon ishlatilgan.", False
+
+    # Winner yozamiz
+    try:
+        Winner.objects.create(phone_number=phone, promo_code=promo)
+    except Exception as e:
+        logger.warning(f"Winner yaratishda xatolik: {e}")
+
+    return "Tabriklaymiz! Promo-kod qabul qilindi. Siz g'oliblar ro'yxatiga qo'shildingiz.", True
+
+
+def _parse_incoming_request(body: bytes, content_type: str) -> list[dict]:
+    """
+    Kiruvchi so'rovdan xabar(lar)ni universal formatga ajratib beradi:
+    [
+      {
+        "msisdn": "...",
+        "operator": "...",
+        "service_number": "...",
+        "submit_date": "...",
+        "content": "...."
+      },
+      ...
+    ]
+    formatlar qo'llab-quvvatlanadi:
+      - JSON: {"msisdn": "...", "content": "..."} yoki {"received_messages":[{...}]}
+      - XML:  <sms-request><message ...><content>...</content></message></sms-request>
+    """
+    messages = []
+
+    # 1) JSON harakat
+    if "application/json" in content_type.lower():
+        try:
+            data = json.loads(body.decode("utf-8"))
+            if isinstance(data, dict):
+                if "received_messages" in data and isinstance(data["received_messages"], list):
+                    # oldindan sen ko'rsatgan format
+                    for m in data["received_messages"]:
+                        messages.append({
+                            "msisdn": _normalize_phone(m.get("msisdn")),
+                            "operator": m.get("operator"),
+                            "service_number": m.get("service_number"),
+                            "submit_date": m.get("submit_date"),
+                            "content": (m.get("content") or "").strip(),
+                        })
+                else:
+                    # yakkalik format: {"msisdn": "...", "content": "...", ...}
+                    messages.append({
+                        "msisdn": _normalize_phone(data.get("msisdn")),
+                        "operator": data.get("operator"),
+                        "service_number": data.get("service_number"),
+                        "submit_date": data.get("submit_date"),
+                        "content": (data.get("content") or "").strip(),
+                    })
+            return [m for m in messages if m.get("msisdn") and m.get("content")]
+        except Exception:
+            # JSON bo'lmasa — XML ga tushamiz
+            pass
+
+    # 2) XML harakat
+    try:
+        # Ko‘rsatilgan XML: <sms-request><message ...><content>...</content></message></sms-request>
+        root = ET.fromstring(body.decode("utf-8"))
+        # ildiz nomi turli bo'lishi mumkin — "sms-request" yoki "request"
+        tag = root.tag.lower()
+        if tag.endswith("sms-request") or tag.endswith("request") or tag == "sms-request":
+            for msg in root.findall(".//message"):
+                msisdn = msg.attrib.get("msisdn")
+                operator = msg.attrib.get("operator")
+                service_number = msg.attrib.get("service-number") or msg.attrib.get("service_number")
+                submit_date = msg.attrib.get("submit-date") or msg.attrib.get("submit_date")
+                content_el = msg.find("content")
+                content_text = content_el.text.strip() if content_el is not None and content_el.text else ""
+                messages.append({
+                    "msisdn": _normalize_phone(msisdn),
+                    "operator": operator,
+                    "service_number": service_number,
+                    "submit_date": submit_date,
+                    "content": content_text,
+                })
         else:
-            ip = request.META.get('REMOTE_ADDR')
-        return ip
-    
-    def send_sms_response(self, phone_number, message):
-        """SMS javob yuborish"""
-        sms_service = SMSService()
-        sms_service.send_sms_sync(phone_number, message)
+            # muqobil XML format (xmltodict bilan)
+            d = xmltodict.parse(body)
+            # {"request":{"phone":"...","code":"..."}}
+            req = d.get("request") or d.get("sms-request")
+            if req:
+                phone = req.get("phone") or req.get("msisdn")
+                code = req.get("code") or req.get("content")
+                messages.append({
+                    "msisdn": _normalize_phone(phone),
+                    "operator": req.get("operator"),
+                    "service_number": req.get("originator") or req.get("service_number"),
+                    "submit_date": req.get("timestamp"),
+                    "content": (code or "").strip(),
+                })
+    except Exception:
+        # umuman parse bo'lmasa, bo'sh qaytamiz
+        return []
+
+    return [m for m in messages if m.get("msisdn") and m.get("content")]
+
+# --- TEST SMS (ixtiyoriy) ---
+
+def test_sms(request):
+    """
+    Tezkor test: serverdan o'zimizga SMS yuborish.
+    GET ?to=9989xxxxxxx&text=Salom
+    """
+    to = _normalize_phone(request.GET.get("to", "998901234567"))
+    text = request.GET.get("text", "Test xabar")
+    res = _pm_send_sms(to, text)
+    return JsonResponse({"to": to, "text": text, "result": res})
 
 class StatisticsView(APIView):
-    """Statistika ma'lumotlarini olish"""
-    
     def get(self, request):
         try:
-            # Asosiy statistikalar
             total_codes = PromoCode.objects.count()
-            used_codes = PromoCode.objects.filter(status='used').count()
-            active_codes = PromoCode.objects.filter(status='active').count()
-            
+            used_codes = PromoCode.objects.filter(status='used').count() if hasattr(PromoCode, "status") else PromoCode.objects.filter(is_used=True).count()
+            active_codes = PromoCode.objects.filter(status='active').count() if hasattr(PromoCode, "status") else PromoCode.objects.filter(is_used=False).count()
+
             total_attempts = SMSAttempt.objects.count()
             successful_attempts = SMSAttempt.objects.filter(is_successful=True).count()
-            
-            # Oxirgi 24 soat statistikasi
+
             last_24h = timezone.now() - timedelta(hours=24)
             recent_attempts = SMSAttempt.objects.filter(created_at__gte=last_24h).count()
-            recent_successful = SMSAttempt.objects.filter(
-                created_at__gte=last_24h, 
-                is_successful=True
-            ).count()
-            
-            # Eng faol raqamlar
-            top_phones = SMSAttempt.objects.values('phone_number').annotate(
-                count=Count('id')
-            ).order_by('-count')[:5]
-            
-            # Bloklangan raqamlar
-            blocked_count = PhoneNumberBlock.objects.filter(
-                blocked_until__gt=timezone.now()
-            ).count()
-            
+            recent_successful = SMSAttempt.objects.filter(created_at__gte=last_24h, is_successful=True).count()
+
+            top_phones = SMSAttempt.objects.values('phone_number').annotate(count=Count('id')).order_by('-count')[:5]
+            blocked_count = PhoneNumberBlock.objects.filter(blocked_until__gt=timezone.now()).count()
+
             return Response({
                 'total_codes': total_codes,
                 'used_codes': used_codes,
@@ -180,77 +259,197 @@ class StatisticsView(APIView):
                 'blocked_numbers': blocked_count,
                 'top_active_phones': list(top_phones),
             })
-            
         except Exception as e:
             logger.error(f"Statistics error: {str(e)}")
-            return Response({
-                'error': 'Statistika olishda xatolik'
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response({'error': 'Statistika olishda xatolik'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
 
 class WinnersListView(APIView):
-    """G'oliblar ro'yxati"""
-    
     def get(self, request):
         try:
             winners = Winner.objects.all().order_by('-selected_at')
-            serializer = WinnerSerializer(winners, many=True)
-            return Response({
-                'winners': serializer.data,
-                'total_winners': winners.count()
-            })
+            data = [
+                {
+                    "phone_number": w.phone_number,
+                    "promo_code": getattr(w.promo_code, "code", str(w.promo_code_id)),
+                    "selected_at": w.selected_at,
+                    "prize_description": w.prize_description,
+                    "is_notified": w.is_notified,
+                } for w in winners
+            ]
+            return Response({'winners': data, 'total_winners': len(data)})
         except Exception as e:
             logger.error(f"Winners list error: {str(e)}")
-            return Response({
-                'error': 'G\'oliblar ro\'yxatini olishda xatolik'
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response({'error': "G'oliblar ro'yxatini olishda xatolik"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
 
 class HealthCheckView(APIView):
-    """Tizim holatini tekshirish"""
-    
     def get(self, request):
-        return Response({
-            'status': 'healthy',
-            'timestamp': timezone.now(),
-            'version': '1.0.0'
-        })
+        return Response({'status': 'healthy', 'timestamp': timezone.now(), 'version': '1.0.0'})
 
-# Admin dashboard view
+# --- KIRUVCHI SMS WEBHOOK ---
+
+@method_decorator(csrf_exempt, name="dispatch")
+class SMSWebhookView(View):
+    """
+    Provider foydalanuvchi yuborgan SMS'ni shu URL'ga POST qiladi.
+    JSON ham, XML ham qabul qilamiz.
+    Qabul qilingach, promo-kodni tekshiramiz va FOYDALANUVCHIGA JAVOB SMS yuboramiz.
+    """
+    def post(self, request, *args, **kwargs):
+        try:
+            content_type = request.META.get("CONTENT_TYPE", "")
+            body = request.body or b""
+            incoming = _parse_incoming_request(body, content_type)
+
+            processed = []
+            for item in incoming:
+                msisdn = item.get("msisdn")
+                content = (item.get("content") or "").strip().upper()
+
+                # SMSAttempt log — hozircha muvaffaqiyatsiz deb belgilaymiz, keyin yangilaymiz
+                attempt = SMSAttempt.objects.create(
+                    phone_number=msisdn,
+                    promo_code=content,
+                    is_successful=False,
+                    response_message="Initial",
+                    is_valid=False,
+                    received_at=timezone.now(),
+                    originator=item.get("service_number"),
+                )
+
+                # Promo tekshiruv
+                reply_text = ""
+                success = False
+                try:
+                    promo = PromoCode.objects.get(code=content)
+                    reply_text, success = _build_reply_for_code(promo, msisdn)
+                except PromoCode.DoesNotExist:
+                    reply_text = "Kiritilgan promo-kod topilmadi. Iltimos, kodni tekshirib qaytadan yuboring."
+
+                # Javob SMS yuborish
+                send_res = _pm_send_sms(msisdn, reply_text)
+
+                # Attempt yangilash
+                attempt.is_successful = bool(success)
+                attempt.response_message = reply_text
+                attempt.is_valid = bool(success)
+                attempt.save()
+
+                processed.append({
+                    "msisdn": msisdn,
+                    "content": content,
+                    "reply_text": reply_text,
+                    "sent_ok": send_res.get("ok", False),
+                })
+
+            return JsonResponse({"status": "success", "processed": processed})
+
+        except Exception as e:
+            logger.exception("SMSWebhookView error")
+            return JsonResponse({"status": "error", "message": str(e)}, status=400)
+
+@method_decorator(csrf_exempt, name='dispatch')
+class SMSReceiveView(View):
+    def post(self, request, *args, **kwargs):
+        try:
+            data = json.loads(request.body)
+            recipient = data.get("recipient")
+            message_id = data.get("message-id")
+            sms_content = data.get("sms", {}).get("content", {}).get("text")
+
+            if not recipient or not sms_content:
+                return JsonResponse({"status": "error", "message": "Recipient yoki text yo'q"})
+
+            # SMS urinishini yozib qo'yish (dastlab muvaffaqiyatsiz)
+            attempt = SMSAttempt.objects.create(
+                phone_number=recipient,
+                promo_code=sms_content,
+                is_successful=False,
+                response_message="Invalid or already used code."
+            )
+
+            try:
+                promo = PromoCode.objects.get(code=sms_content)
+            except PromoCode.DoesNotExist:
+                return JsonResponse({"status": "error", "message": "Yaroqsiz kod."})
+
+            # Kod tekshirish
+            if not promo.is_valid():
+                return JsonResponse({"status": "error", "message": "Kod muddati o'tgan yoki ishlatilgan."})
+
+            # Koddan foydalanish
+            if not promo.use_code(phone_number=recipient):
+                return JsonResponse({"status": "error", "message": "Kod allaqachon ishlatilgan."})
+
+            # Muvaffaqiyatli bo'lsa
+            attempt.is_successful = True
+            attempt.response_message = "Promo-kod qabul qilindi. Siz g'olibsiz!"
+            attempt.save()
+
+            Winner.objects.create(
+                phone_number=recipient,
+                promo_code=promo,
+            )
+
+            return JsonResponse({"status": "ok"})
+
+        except Exception as e:
+            return JsonResponse({"status": "error", "message": str(e)})
+
+# --- PLAY MOBILE STATUS (DLR) CALLBACK ---
+
+@method_decorator(csrf_exempt, name="dispatch")
+class PlayMobileStatusView(View):
+    """
+    Play Mobile /status push: ular yuborishadi:
+    {
+      "messages":[
+        {"message-id":"...", "channel":"sms","status":"DELIVERED","status-date":"...","operator":"...", "message-parts":"1"}
+      ]
+    }
+    """
+    def post(self, request, *args, **kwargs):
+        try:
+            # JSON expected. Agar XML kelsa, kerak bo'lsa xuddi webhookdagidek parse qilsa bo'ladi.
+            data = json.loads(request.body.decode("utf-8"))
+            messages = data.get("messages", []) if isinstance(data, dict) else []
+            # hozir loglash yoki kerak bo'lsa SMSAttempt bilan bog'lab qo'yish mumkin
+            logger.info(f"PlayMobile DLR: {messages}")
+            return JsonResponse({"status": "ok"})
+        except Exception as e:
+            logger.error(f"DLR parse error: {e}")
+            return JsonResponse({"status": "error", "message": str(e)}, status=400)
+
+
+# --- ADMIN DASHBOARD (sening kodin saqlab qo'ydim) ---
+
 def admin_dashboard_view(request):
-    """Admin dashboard uchun ma'lumotlar"""
-    
-    # Statistikalar
     stats = {
         'total_codes': PromoCode.objects.count(),
-        'used_codes': PromoCode.objects.filter(status='used').count(),
-        'active_codes': PromoCode.objects.filter(status='active').count(),
-        'expired_codes': PromoCode.objects.filter(status='expired').count(),
+        'used_codes': PromoCode.objects.filter(status='used').count() if hasattr(PromoCode, "status") else PromoCode.objects.filter(is_used=True).count(),
+        'active_codes': PromoCode.objects.filter(status='active').count() if hasattr(PromoCode, "status") else PromoCode.objects.filter(is_used=False).count(),
+        'expired_codes': PromoCode.objects.filter(status='expired').count() if hasattr(PromoCode, "status") else 0,
         'total_attempts': SMSAttempt.objects.count(),
         'successful_attempts': SMSAttempt.objects.filter(is_successful=True).count(),
         'unique_phones': SMSAttempt.objects.values('phone_number').distinct().count(),
         'blocked_phones': PhoneNumberBlock.objects.filter(blocked_until__gt=timezone.now()).count(),
         'winners_count': Winner.objects.count(),
     }
-    
-    # Bugungi statistika
+
     today = timezone.now().date()
     stats['today_attempts'] = SMSAttempt.objects.filter(created_at__date=today).count()
     stats['today_winners'] = Winner.objects.filter(selected_at__date=today).count()
     stats['active_phones'] = stats['unique_phones'] - stats['blocked_phones']
     stats['total_winners'] = stats['winners_count']
-    
-    # Muvaffaqiyat darajasi
+
     if stats['total_attempts'] > 0:
         stats['success_rate'] = round((stats['successful_attempts'] / stats['total_attempts']) * 100, 1)
     else:
         stats['success_rate'] = 0
-    
-    # So'nggi SMS'lar
-    recent_sms = SMSAttempt.objects.order_by('-created_at')[:10]
-    
-    # So'nggi g'oliblar
+
+    recent_sms = SMSAttempt.objects.order_by('-created_at')[:15]
     recent_winners = Winner.objects.order_by('-selected_at')[:5]
-    
-    # Haftalik statistika (dummy data)
     weekly_stats = [
         {'day': 'Du', 'count': 45, 'height': 45},
         {'day': 'Se', 'count': 67, 'height': 67},
@@ -260,14 +459,13 @@ def admin_dashboard_view(request):
         {'day': 'Sh', 'count': 78, 'height': 78},
         {'day': 'Ya', 'count': 34, 'height': 34},
     ]
-    
+
     context = {
         'title': 'Boshqaruv Paneli',
         'stats': stats,
         'recent_sms': recent_sms,
         'recent_winners': recent_winners,
         'weekly_stats': weekly_stats,
-        'system_load': 25,  # dummy data
+        'system_load': 25,
     }
-    
     return render(request, 'admin/index.html', context)
