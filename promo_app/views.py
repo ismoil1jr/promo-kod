@@ -8,12 +8,6 @@ from django_ratelimit.decorators import ratelimit
 from django.utils.decorators import method_decorator
 from django.shortcuts import render
 from datetime import timedelta
-import json
-import uuid
-import requests
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-from .models import OutgoingSMS
 import httpx
 import logging
 import re
@@ -21,9 +15,6 @@ import re
 from .models import PromoCode, SMSAttempt, PhoneNumberBlock, Winner
 from .serializers import SMSRequestSerializer, SMSAttemptSerializer, WinnerSerializer
 from .services import SMSService, RateLimitService, PromoCodeService
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
 
 logger = logging.getLogger(__name__)
 
@@ -144,29 +135,6 @@ class SMSWebhookView(APIView):
         """SMS javob yuborish"""
         sms_service = SMSService()
         sms_service.send_sms_sync(phone_number, message)
-@csrf_exempt
-@require_POST
-def send_sms(request):
-    try:
-        data = json.loads(request.body)
-        # JSON ichidagi ma'lumotlarni ajratish
-        message = data.get("messages", [])[0]
-        phone = message.get("recipient")
-        text = message.get("sms", {}).get("content", {}).get("text")
-
-        if not phone or not text:
-            return JsonResponse({"error": "Telefon raqam yoki xabar yo'q"}, status=400)
-
-        # Shu yerda promo kod tekshirish logikasi bo'ladi
-        return JsonResponse({
-            "status": "success",
-            "phone": phone,
-            "text": text
-        })
-
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=400)
-
 
 class StatisticsView(APIView):
     """Statistika ma'lumotlarini olish"""

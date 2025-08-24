@@ -5,12 +5,9 @@ from decouple import config
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
-
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = config('SECRET_KEY', default='django-insecure-your-secret-key-here')
+
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config('DEBUG', default=True, cast=bool)
 
@@ -60,19 +57,17 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'sms_promo_bot.wsgi.application'
 
-# Database
 # settings.py
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': 'promo_db',      # PostgreSQL bazangiz nomi
-        'USER': 'promo_admin',    # PostgreSQL user nomi
+        'USER': 'postgres',    # PostgreSQL user nomi
         'PASSWORD': '123',      # PostgreSQL parol
         'HOST': '127.0.0.1',      # agar server boshqa joyda bo‘lsa IP yoziladi
         'PORT': '5432',           # PostgreSQL default port
     }
 }
-
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
