@@ -51,82 +51,6 @@ def _normalize_phone(msisdn: str) -> str:
         return digits
     return digits
 
-
-def _pm_send_sms(recipient: str, text: str, message_id: str | None = None, ttl_seconds: int = 300) -> dict:
-    """
-    Play Mobile API orqali SMS yuborish.
-    Docs: POST {BASE}/send  (Basic Auth)
-    """
-    base = getattr(settings, "PLAYMOBILE_BASE_URL", "https://send.smsxabar.uz/broker-api")
-    username = getattr(settings, "PLAYMOBILE_USERNAME", "")
-    password = getattr(settings, "PLAYMOBILE_PASSWORD", "")
-    originator = getattr(settings, "SERVICE_ORIGINATOR", "2600")
-
-    if not message_id:
-        message_id = f"app-{uuid.uuid4().hex[:12]}"
-
-    payload = {
-        # umumiy sms sozlamalari (xohlasang umumiy "sms" bo'limini ham berish mumkin)
-        "messages": [
-            {
-                "recipient": recipient,
-                "message-id": message_id,
-                "sms": {
-                    "originator": originator,
-                    "ttl": str(ttl_seconds),
-                    "content": {"text": text},
-                },
-            }
-        ]
-    }
-
-    url = f"{base}/send"
-    try:
-        r = requests.post(url, auth=(username, password), json=payload, timeout=15)
-        r.raise_for_status()
-        # Play Mobile “Request is received.” matnini body’da qaytaradi
-        try:
-            data = r.json()
-        except Exception:
-            data = {"raw": r.text}
-        # Outgoing log
-        try:
-            OutgoingSMS.objects.create(
-                recipient=recipient,
-                message_id=message_id,
-                originator=originator,
-                text=text,
-            )
-        except Exception as e:
-            logger.warning(f"OutgoingSMS log yozilmadi: {e}")
-
-        return {"ok": True, "pm_response": data}
-    except requests.RequestException as e:
-        logger.error(f"PlayMobile send error: {e}")
-        return {"ok": False, "error": str(e)}
-
-
-def _build_reply_for_code(promo: PromoCode, phone: str) -> tuple[str, bool]:
-    """
-    PromoCode ga qarab foydalanuvchiga yuboriladigan matn va success flagini qaytaradi.
-    """
-    # Muddati tugagan bo'lsa, modeldagi is_valid() o'zi 'expired' ga o'zgartiradi
-    if not promo.is_valid():
-        return "Kechirasiz, kod muddati tugagan yoki faol emas.", False
-
-    # Koddan foydalanish (lock)
-    if not promo.use_code(phone_number=phone):
-        return "Kechirasiz, kod allaqachon ishlatilgan.", False
-
-    # Winner yozamiz
-    try:
-        Winner.objects.create(phone_number=phone, promo_code=promo)
-    except Exception as e:
-        logger.warning(f"Winner yaratishda xatolik: {e}")
-
-    return "Tabriklaymiz! Promo-kod qabul qilindi. Siz g'oliblar ro'yxatiga qo'shildingiz.", True
-
-
 def _parse_incoming_request(body: bytes, content_type: str) -> list[dict]:
     """
     Kiruvchi so'rovdan xabar(lar)ni universal formatga ajratib beradi:
@@ -219,6 +143,129 @@ def _parse_incoming_request(body: bytes, content_type: str) -> list[dict]:
 
 # --- TEST SMS (ixtiyoriy) ---
 
+def _parse_incoming_request(body, content_type):
+    """
+    Kiruvchi requestni JSON yoki XML sifatida parse qilish.
+    Har doim list qaytaradi.
+    """
+    items = []
+
+    if "application/json" in content_type:
+        data = json.loads(body.decode("utf-8"))
+        if "messages" in data:
+            for m in data["messages"]:
+                items.append({
+                    "msisdn": m.get("recipient"),
+                    "content": m.get("sms", {}).get("content", {}).get("text"),
+                    "service_number": m.get("sms", {}).get("originator"),
+                })
+    else:  # XML
+        root = ET.fromstring(body.decode("utf-8"))
+        for msg in root.findall("message"):
+            items.append({
+                "msisdn": msg.get("msisdn"),
+                "content": msg.findtext("content"),
+                "service_number": msg.get("service-number"),
+            })
+
+    return items
+
+
+def _build_reply_for_code(promo, msisdn):
+    """
+    Promo-kodni tekshirish va javob qaytarish.
+    """
+    if not promo.is_valid():
+        return "Kod muddati o'tgan yoki allaqachon ishlatilgan.", False
+
+    if not promo.use_code(phone_number=msisdn):
+        return "Kod allaqachon ishlatilgan.", False
+
+    # Muvaffaqiyatli bo‘lsa
+    Winner.objects.create(phone_number=msisdn, promo_code=promo)
+    return "✅ Kod tasdiqlandi! Siz g'olibsiz!", True
+
+
+def _pm_send_sms(msisdn, text):
+    """
+    PlayMobile API orqali SMS yuborish (soddalashtirilgan).
+    Hozircha faqat log qilib qo'yamiz.
+    """
+    logger.info(f"SMS yuborildi → {msisdn}: {text}")
+    return {"ok": True}
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class SMSWebhookView(View):
+    def post(self, request, *args, **kwargs):
+        try:
+            body = request.body.decode("utf-8")
+            root = ET.fromstring(body)
+
+            response_messages = []
+            for msg in root.findall("message"):
+                msisdn = msg.attrib.get("msisdn")
+                service_number = msg.attrib.get("service-number")
+
+                # content ichidagi matnni olish
+                content_el = msg.find("content")
+                content = (content_el.text or "").strip().upper()
+
+                # SMSAttempt log
+                attempt = SMSAttempt.objects.create(
+                    phone_number=msisdn,
+                    promo_code=content,
+                    is_successful=False,
+                    response_message="Initial",
+                    is_valid=False,
+                    received_at=timezone.now(),
+                    originator=service_number,
+                )
+
+                # Promo tekshirish
+                reply_text = ""
+                success = False
+                try:
+                    promo = PromoCode.objects.get(code=content)
+                    reply_text, success = _build_reply_for_code(promo, msisdn)
+                except PromoCode.DoesNotExist:
+                    reply_text = "❌ Kod noto‘g‘ri. Iltimos, qaytadan urinib ko‘ring."
+
+                # Javob SMS yuborish
+                _pm_send_sms(msisdn, reply_text)
+
+                # Attempt yangilash
+                attempt.is_successful = bool(success)
+                attempt.response_message = reply_text
+                attempt.is_valid = bool(success)
+                attempt.save()
+
+                # XML javob uchun yig‘ish
+                response_messages.append(f"""
+    <message>
+        <msisdn>{msisdn}</msisdn>
+        <content>{content}</content>
+        <reply>{reply_text}</reply>
+        <status>{"success" if success else "error"}</status>
+    </message>
+""")
+
+            response_xml = f"""<?xml version="1.0" encoding="UTF-8"?>
+<sms-response>
+    <status>success</status>
+    {''.join(response_messages)}
+</sms-response>"""
+
+            return HttpResponse(response_xml, content_type="application/xml")
+
+        except Exception as e:
+            response_xml = f"""<?xml version="1.0" encoding="UTF-8"?>
+<sms-response>
+    <status>error</status>
+    <message>{str(e)}</message>
+</sms-response>"""
+            return HttpResponse(response_xml, content_type="application/xml", status=400)
+
 def test_sms(request):
     """
     Tezkor test: serverdan o'zimizga SMS yuborish.
@@ -288,66 +335,6 @@ class HealthCheckView(APIView):
         return Response({'status': 'healthy', 'timestamp': timezone.now(), 'version': '1.0.0'})
 
 # --- KIRUVCHI SMS WEBHOOK ---
-
-@method_decorator(csrf_exempt, name="dispatch")
-class SMSWebhookView(View):
-    """
-    Provider foydalanuvchi yuborgan SMS'ni shu URL'ga POST qiladi.
-    JSON ham, XML ham qabul qilamiz.
-    Qabul qilingach, promo-kodni tekshiramiz va FOYDALANUVCHIGA JAVOB SMS yuboramiz.
-    """
-    def post(self, request, *args, **kwargs):
-        try:
-            content_type = request.META.get("CONTENT_TYPE", "")
-            body = request.body or b""
-            incoming = _parse_incoming_request(body, content_type)
-
-            processed = []
-            for item in incoming:
-                msisdn = item.get("msisdn")
-                content = (item.get("content") or "").strip().upper()
-
-                # SMSAttempt log — hozircha muvaffaqiyatsiz deb belgilaymiz, keyin yangilaymiz
-                attempt = SMSAttempt.objects.create(
-                    phone_number=msisdn,
-                    promo_code=content,
-                    is_successful=False,
-                    response_message="Initial",
-                    is_valid=False,
-                    received_at=timezone.now(),
-                    originator=item.get("service_number"),
-                )
-
-                # Promo tekshiruv
-                reply_text = ""
-                success = False
-                try:
-                    promo = PromoCode.objects.get(code=content)
-                    reply_text, success = _build_reply_for_code(promo, msisdn)
-                except PromoCode.DoesNotExist:
-                    reply_text = "Kiritilgan promo-kod topilmadi. Iltimos, kodni tekshirib qaytadan yuboring."
-
-                # Javob SMS yuborish
-                send_res = _pm_send_sms(msisdn, reply_text)
-
-                # Attempt yangilash
-                attempt.is_successful = bool(success)
-                attempt.response_message = reply_text
-                attempt.is_valid = bool(success)
-                attempt.save()
-
-                processed.append({
-                    "msisdn": msisdn,
-                    "content": content,
-                    "reply_text": reply_text,
-                    "sent_ok": send_res.get("ok", False),
-                })
-
-            return JsonResponse({"status": "success", "processed": processed})
-
-        except Exception as e:
-            logger.exception("SMSWebhookView error")
-            return JsonResponse({"status": "error", "message": str(e)}, status=400)
 
 @method_decorator(csrf_exempt, name='dispatch')
 class SMSReceiveView(View):
