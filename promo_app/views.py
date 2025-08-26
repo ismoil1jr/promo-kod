@@ -170,14 +170,87 @@ logger = logging.getLogger(__name__)
 
 def _normalize_phone(msisdn: str) -> str:
     if not msisdn:
-        return msisdn
-    digits = re.sub(r"[^\d]", "", msisdn)
-    if digits.startswith("998") and len(digits) == 12:
+        return ""
+    digits = "".join(filter(str.isdigit, msisdn))
+    if digits.startswith("998"):
         return digits
     if len(digits) == 9 and digits.startswith("9"):
-        return f"998{digits}"
+        return "998" + digits
     return digits
 
+@method_decorator(csrf_exempt, name="dispatch")
+class SMSWebhookForwardView(View):
+    """
+    Kiruvchi SMS/XML/JSON requestni o'qib, 
+    uni avtomatik SMSxabar API-ga yuboradi va JSON qaytaradi.
+    """
+    def post(self, request, *args, **kwargs):
+        try:
+            raw_body = request.body
+            content_type = request.content_type.lower()
+
+            # 1. XML bo'lsa, JSON shaklida forward qilish uchun dictga o'girib qo'yish
+            payload = None
+            if "xml" in content_type:
+                root = ET.fromstring(raw_body)
+                messages_list = []
+                for msg in root.findall("message"):
+                    msisdn = _normalize_phone(msg.attrib.get("msisdn"))
+                    content_el = msg.find("content")
+                    text = content_el.text.strip() if content_el is not None else ""
+                    service_number = msg.attrib.get("service-number")
+                    messages_list.append({
+                        "msisdn": msisdn,
+                        "content": text,
+                        "service_number": service_number,
+                        "original_attrs": msg.attrib
+                    })
+                    # log DB
+                    SMSAttempt.objects.create(
+                        phone_number=msisdn,
+                        promo_code=text,
+                        is_successful=None,
+                        response_message="Forwarded",
+                        received_at=timezone.now(),
+                        originator=service_number
+                    )
+                payload = {"messages": messages_list}
+
+            elif "json" in content_type:
+                payload = json.loads(raw_body)
+                # log DB
+                for m in payload.get("messages", []):
+                    SMSAttempt.objects.create(
+                        phone_number=_normalize_phone(m.get("recipient") or m.get("msisdn")),
+                        promo_code=m.get("sms", {}).get("content", {}).get("text", ""),
+                        is_successful=None,
+                        response_message="Forwarded",
+                        received_at=timezone.now(),
+                        originator=m.get("sms", {}).get("originator")
+                    )
+
+            else:
+                # content-type boshqacha bo'lsa ham raw yuborish
+                payload = {"raw_body": raw_body.decode("utf-8")}
+
+            # 2. Forward qilish
+            resp = requests.post(
+                "https://send.smsxabar.uz/broker-api/send",
+                json=payload,
+                timeout=10
+            )
+            try:
+                resp_json = resp.json()
+            except Exception:
+                resp_json = {"status": "error", "text": resp.text}
+
+            # 3. JSON formatida qaytarish
+            return JsonResponse({"status": "ok", "forward_response": resp_json})
+
+        except Exception as e:
+            logger.error(f"SMSWebhookForwardView error: {e}")
+            return JsonResponse({"status": "error", "message": str(e)}, status=500)
+        
 def _build_reply_for_code(promo, msisdn):
     if not promo.is_valid():
         return "Kod muddati o'tgan yoki ishlatilgan.", False
@@ -303,24 +376,117 @@ class UniversalSMSWebhookView(View):
 
 @method_decorator(csrf_exempt, name="dispatch")
 class SMSWebhookView(View):
+    """
+    XML kiruvchi requestni qabul qiladi, 
+    har bir xabarni tekshiradi va JSON ok javob qaytaradi.
+    """
     def post(self, request, *args, **kwargs):
         try:
             body = request.body.decode("utf-8")
-            # XML parse qilamiz, lekin javobga ta’sir qilmaymiz
             root = ET.fromstring(body)
-            for msg in root.findall("message"):
-                msisdn = msg.attrib.get("msisdn")
-                content_el = msg.find("content")
-                content = (content_el.text or "").strip()
-                
-                # Bu yerda abonentga SMS yuborish yoki loglash mumkin
-                logger.info(f"Received SMS from {msisdn}: {content}")
             
-            # JSON faqat ok javob
+            for msg in root.findall("message"):
+                msisdn = _normalize_phone(msg.attrib.get("msisdn"))
+                content_el = msg.find("content")
+                content = (content_el.text or "").strip().upper() if content_el is not None else ""
+
+                if not msisdn or not content:
+                    continue  # bo‘sh qiymat bo‘lsa e’tiborga olmaymiz
+
+                # 1. SMSAttempt log
+                attempt = SMSAttempt.objects.create(
+                    phone_number=msisdn,
+                    promo_code=content,
+                    is_successful=False,
+                    response_message="Initial",
+                    is_valid=False,
+                    received_at=timezone.now(),
+                    originator=msg.attrib.get("service-number")
+                )
+
+                # 2. Promo tekshirish
+                try:
+                    promo = PromoCode.objects.get(code=content)
+                    reply_text, success = _build_reply_for_code(promo, msisdn)
+                except PromoCode.DoesNotExist:
+                    reply_text = "❌ Kod noto‘g‘ri. Iltimos, qaytadan urinib ko‘ring."
+                    success = False
+
+                # 3. Attempt yangilash
+                attempt.is_successful = success
+                attempt.response_message = reply_text
+                attempt.is_valid = success
+                attempt.save()
+
+                # 4. SMS yuborish/log
+                _pm_send_sms(msisdn, reply_text)
+
+            # 5. Har doim JSON ok qaytarish
             return JsonResponse({"status": "ok"})
 
         except Exception as e:
+            logger.error(f"SMSWebhookView error: {e}")
             return JsonResponse({"status": "error", "message": str(e)}, status=400)
+
+SMS_GATEWAY_URL = "https://send.smsxabar.uz/broker-api/send"
+LOGIN = "superbaraban"
+PASSWORD = "oC%1Xq*№.)|*8q"
+ORIGINATOR = "2600"  # sizning xizmat raqamingiz
+
+@csrf_exempt
+def sms_webhook(request):
+    if request.method == "POST":
+        try:
+            # 📩 XML ni parse qilamiz
+            xml_data = request.body.decode("utf-8")
+            root = ET.fromstring(xml_data)
+
+            phone = root.findtext("phone")
+            content = root.findtext("content").strip()  # foydalanuvchi yuborgan promo kod
+
+            # 🔍 PromoCode tekshirish
+            try:
+                promo = PromoCode.objects.get(code=content, is_used=False)
+                promo.is_used = True
+                promo.used_at = timezone.now()
+                promo.save()
+
+                message_text = "Tasdiqlandi! Promo kod muvaffaqiyatli ishlatildi."
+            except PromoCode.DoesNotExist:
+                message_text = "Uzr, bunday promo kod topilmadi yoki ishlatilgan. Qayta urinib ko‘ring."
+
+            # 📤 Javob SMS yuborish
+            payload = {
+                "messages": [
+                    {
+                        "recipient": phone,
+                        "message-id": "00001",
+                        "sms": {
+                            "originator": ORIGINATOR,
+                            "content": {
+                                "text": message_text
+                            }
+                        }
+                    }
+                ]
+            }
+
+            response = requests.post(SMS_GATEWAY_URL, json=payload, auth=(LOGIN, PASSWORD))
+
+            # 📌 Loglash
+            SMSAttempt.objects.create(
+                phone_number=phone,
+                code_entered=content,
+                status="success" if "Tasdiqlandi" in message_text else "failed",
+                response=response.text
+            )
+
+            return JsonResponse({"status": "ok"})
+
+        except Exception as e:
+            return JsonResponse({"status": "error", "detail": str(e)}, status=400)
+
+    return JsonResponse({"status": "method_not_allowed"}, status=405)
 
 def test_sms(request):
     """
