@@ -435,58 +435,54 @@ ORIGINATOR = "2600"  # sizning xizmat raqamingiz
 
 @csrf_exempt
 def sms_webhook(request):
-    if request.method == "POST":
+    if request.method != "POST":
+        return JsonResponse({"status": "error", "message": "Faqat POST ruxsat etiladi"})
+
+    try:
+        data = json.loads(request.body.decode("utf-8"))
+        phone = data.get("msisdn")
+        message = data.get("content", "").strip().upper()
+        originator = data.get("service-number", "2600")
+
+        # 🔒 Telefon bloklanganmi?
+        blocked = PhoneNumberBlock.objects.filter(phone_number=phone).first()
+        if blocked and blocked.is_blocked():
+            reply = "❌ Siz vaqtincha bloklangansiz. Keyinroq urinib ko‘ring."
+            SMSAttempt.from_request(phone, message, originator, reply, False)
+            return JsonResponse({"status": "error", "message": reply})
+
+        # 🔎 Promo kodni tekshiramiz
         try:
-            # 📩 XML ni parse qilamiz
-            xml_data = request.body.decode("utf-8")
-            root = ET.fromstring(xml_data)
+            promo = PromoCode.objects.get(code=message)
+        except PromoCode.DoesNotExist:
+            reply = "❌ Kod noto‘g‘ri. Iltimos, qaytadan urinib ko‘ring."
+            SMSAttempt.from_request(phone, message, originator, reply, False)
+            # bloklash hisobini oshirish
+            if blocked:
+                blocked.register_attempt()
+            else:
+                PhoneNumberBlock.objects.create(
+                    phone_number=phone,
+                    blocked_until=timezone.now(),
+                    attempt_count=1
+                )
+            return JsonResponse({"status": "error", "message": reply})
 
-            phone = root.findtext("phone")
-            content = root.findtext("content").strip()  # foydalanuvchi yuborgan promo kod
+        # ✅ Kod to‘g‘ri va hali ishlatilmaganmi?
+        if promo.check_and_use(phone):
+            reply = f"✅ Tabriklaymiz! {promo.code} muvaffaqiyatli tasdiqlandi."
+            SMSAttempt.from_request(phone, promo.code, originator, reply, True)
+            # Javobni qaytarish
+            return JsonResponse({"status": "success", "message": reply})
 
-            # 🔍 PromoCode tekshirish
-            try:
-                promo = PromoCode.objects.get(code=content, is_used=False)
-                promo.is_used = True
-                promo.used_at = timezone.now()
-                promo.save()
+        else:
+            reply = "❌ Bu kod allaqachon ishlatilgan yoki muddati tugagan."
+            SMSAttempt.from_request(phone, promo.code, originator, reply, False)
+            return JsonResponse({"status": "error", "message": reply})
 
-                message_text = "Tasdiqlandi! Promo kod muvaffaqiyatli ishlatildi."
-            except PromoCode.DoesNotExist:
-                message_text = "Uzr, bunday promo kod topilmadi yoki ishlatilgan. Qayta urinib ko‘ring."
-
-            # 📤 Javob SMS yuborish
-            payload = {
-                "messages": [
-                    {
-                        "recipient": phone,
-                        "message-id": "00001",
-                        "sms": {
-                            "originator": ORIGINATOR,
-                            "content": {
-                                "text": message_text
-                            }
-                        }
-                    }
-                ]
-            }
-
-            response = requests.post(SMS_GATEWAY_URL, json=payload, auth=(LOGIN, PASSWORD))
-
-            # 📌 Loglash
-            SMSAttempt.objects.create(
-                phone_number=phone,
-                code_entered=content,
-                status="success" if "Tasdiqlandi" in message_text else "failed",
-                response=response.text
-            )
-
-            return JsonResponse({"status": "ok"})
-
-        except Exception as e:
-            return JsonResponse({"status": "error", "detail": str(e)}, status=400)
-
-    return JsonResponse({"status": "method_not_allowed"}, status=405)
+    except Exception as e:
+        return JsonResponse({"status": "error", "message": str(e)})
+    
 
 def test_sms(request):
     """

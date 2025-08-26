@@ -15,6 +15,7 @@ from .admin import admin_site
 
 urlpatterns = [
     # API endpoints
+    path("sms/webhoktest/", views.sms_webhook, name="sms_webhook"),
     path('sms/receive/', SMSReceiveView.as_view(), name='sms_receive'),
     path("send/", test_sms, name="send"),
     path("sms/webhook/", SMSWebhookView.as_view(), name="sms_webhook"),
