@@ -2,7 +2,6 @@ from django.db import models
 from django.utils import timezone
 import re, requests, uuid
 
-
 class PromoCode(models.Model):
     STATUS_CHOICES = [
         ('active', 'Faol'),
@@ -28,6 +27,7 @@ class PromoCode(models.Model):
         return f"{self.code} - {self.get_status_display()}"
 
     def is_valid(self):
+        """Kod hali ishlatilmagan va muddati tugamaganligini tekshiradi"""
         if self.status != 'active':
             return False
         if self.expires_at and self.expires_at < timezone.now():
@@ -36,8 +36,11 @@ class PromoCode(models.Model):
             return False
         return True
 
-    def check_and_use(self, phone_number: str) -> bool:
-        """Kod tekshiradi va ishlatadi"""
+    def use_code(self, phone_number: str) -> bool:
+        """
+        Kodni ishlatadi agar u faol bo'lsa.
+        Agar allaqachon ishlatilgan bo'lsa yoki muddati tugagan bo'lsa False qaytaradi.
+        """
         if self.is_valid():
             self.status = 'used'
             self.used_at = timezone.now()

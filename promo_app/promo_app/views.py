@@ -592,7 +592,7 @@ class SMSReceiveView(View):
 
             # Muvaffaqiyatli bo'lsa
             attempt.is_successful = True
-            attempt.response_message = "Promo-kod qabul qilindi. Siz g'olibsiz!"
+            attempt.response_message = "Promo-kod qabul qilindi."
             attempt.save()
 
             Winner.objects.create(
@@ -677,3 +677,4 @@ def admin_dashboard_view(request):
         'system_load': 25,
     }
     return render(request, 'admin/index.html', context)
+ 
