@@ -427,15 +427,15 @@ class PromoAdminSite(admin.AdminSite):
                     
                     # Fayl validatsiyasi
                     if not csv_file.name.lower().endswith('.csv'):
-                        messages.error(request, '❌ Faqat CSV fayllar qabul qilinadi!')
+                        messages.error(request, ' Faqat CSV fayllar qabul qilinadi!')
                         return redirect('/api/admin/bulk-upload/')
                     
                     if csv_file.size > 500 * 1024 * 1024:  # 5MB limit
-                        messages.error(request, '❌ Fayl hajmi 5MB dan oshmasligi kerak!')
+                        messages.error(request, ' Fayl hajmi 5MB dan oshmasligi kerak!')
                         return redirect('/api/admin/bulk-upload/')
                     
                     if csv_file.size == 0:
-                        messages.error(request, '❌ Fayl bo\'sh!')
+                        messages.error(request, ' Fayl bo\'sh!')
                         return redirect('/api/admin/bulk-upload/')
                     
                     try:
@@ -452,11 +452,11 @@ class PromoAdminSite(admin.AdminSite):
                                 logger.info(f"✅ Fayl {encoding} kodlashda muvaffaqiyatli o'qildi")
                                 break
                             except UnicodeDecodeError:
-                                logger.warning(f"❌ {encoding} kodlashda o'qib bo'lmadi")
+                                logger.warning(f" {encoding} kodlashda o'qib bo'lmadi")
                                 continue
                         
                         if file_content is None:
-                            messages.error(request, '❌ Fayl kodlashini aniqlab bo\'lmadi! UTF-8 formatida saqlang.')
+                            messages.error(request, ' Fayl kodlashini aniqlab bo\'lmadi! UTF-8 formatida saqlang.')
                             return redirect('/api/admin/bulk-upload/')
                         
                         logger.info(f"📄 Fayl mazmuni uzunligi: {len(file_content)} belgi")
@@ -475,11 +475,11 @@ class PromoAdminSite(admin.AdminSite):
                         try:
                             first_row = next(reader, None)
                         except Exception as e:
-                            messages.error(request, f'❌ CSV faylni o\'qishda xatolik: {str(e)}')
+                            messages.error(request, f' CSV faylni o\'qishda xatolik: {str(e)}')
                             return redirect('/api/admin/bulk-upload/')
                         
                         if first_row is None:
-                            messages.error(request, '❌ CSV fayl bo\'sh!')
+                            messages.error(request, ' CSV fayl bo\'sh!')
                             return redirect('/api/admin/bulk-upload/')
                         
                         logger.info(f"📋 Birinchi qator: {first_row}")
@@ -559,7 +559,7 @@ class PromoAdminSite(admin.AdminSite):
                                 error_count += 1
                                 error_msg = f"Qator {row_num}: {str(e)}"
                                 error_details.append(error_msg)
-                                logger.error(f"❌ {error_msg}")
+                                logger.error(f" {error_msg}")
                                 logger.error(f"📄 Qator ma'lumotlari: {row}")
         
                         # Batafsil natijalarni ko'rsatish
@@ -576,7 +576,7 @@ class PromoAdminSite(admin.AdminSite):
                             messages.warning(request, f'⚠️ {duplicate_count} ta takroriy kod o\'tkazib yuborildi.')
                         
                         if error_count > 0:
-                            error_message = f'❌ {error_count} ta qatorda xatolik bo\'ldi.'
+                            error_message = f' {error_count} ta qatorda xatolik bo\'ldi.'
                             if error_details:
                                 error_message += f'\n\nXatoliklar:\n' + '\n'.join(error_details[:5])
                                 if len(error_details) > 5:
@@ -591,7 +591,7 @@ class PromoAdminSite(admin.AdminSite):
                             info_message = f'📊 Jami natija:\n'
                             info_message += f'✅ {created_count} yaratildi\n'
                             info_message += f'🔄 {duplicate_count} takrorlandi\n'
-                            info_message += f'❌ {error_count} xatolik\n'
+                            info_message += f' {error_count} xatolik\n'
                             info_message += f'📁 Kodlash: {used_encoding}'
                             messages.info(request, info_message)
                         
@@ -602,7 +602,7 @@ class PromoAdminSite(admin.AdminSite):
                             return redirect('/api/admin/promo-codes/')
                             
                     except Exception as e:
-                        error_msg = f'❌ Fayl o\'qishda umumiy xatolik: {str(e)}'
+                        error_msg = f' Fayl o\'qishda umumiy xatolik: {str(e)}'
                         messages.error(request, error_msg)
                         logger.error(f"💥 CSV o'qish umumiy xatoligi: {e}")
                         import traceback
@@ -615,11 +615,11 @@ class PromoAdminSite(admin.AdminSite):
                         prefix = request.POST.get('prefix', 'PROMO').upper().strip()
                         
                         if count <= 0 or count > 10000:
-                            messages.error(request, '❌ Kodlar soni 1 dan 10,000 gacha bo\'lishi kerak!')
+                            messages.error(request, ' Kodlar soni 1 dan 10,000 gacha bo\'lishi kerak!')
                             return redirect('/api/admin/bulk-upload/')
                         
                         if not prefix or len(prefix) > 10:
-                            messages.error(request, '❌ Prefiks 1-10 ta belgi bo\'lishi kerak!')
+                            messages.error(request, ' Prefiks 1-10 ta belgi bo\'lishi kerak!')
                             return redirect('/api/admin/bulk-upload/')
                         
                         created_count = 0
@@ -659,7 +659,7 @@ class PromoAdminSite(admin.AdminSite):
                             # Muvaffaqiyatli yaratishdan keyin promo kodlar sahifasiga yo'naltirish
                             return redirect('/api/admin/promo-codes/')
                         else:
-                            messages.error(request, '❌ Kodlar yaratishda xatolik yuz berdi!')
+                            messages.error(request, ' Kodlar yaratishda xatolik yuz berdi!')
                             
                         if created_count < count:
                             messages.warning(request, f'⚠️ Faqat {created_count} ta kod yaratildi. Ba\'zi kodlar takrorlangan.')
@@ -667,13 +667,13 @@ class PromoAdminSite(admin.AdminSite):
                         logger.info(f"🏁 Tasodifiy kodlar yaratish tugadi: {created_count} yaratildi")
                             
                     except ValueError:
-                        messages.error(request, '❌ Kodlar soni raqam bo\'lishi kerak!')
+                        messages.error(request, ' Kodlar soni raqam bo\'lishi kerak!')
                     except Exception as e:
-                        messages.error(request, f'❌ Kodlar yaratishda xatolik: {str(e)}')
+                        messages.error(request, f' Kodlar yaratishda xatolik: {str(e)}')
                         logger.error(f"💥 Tasodifiy kodlar yaratishda xatolik: {e}")
                         
             except Exception as e:
-                messages.error(request, f'❌ Umumiy xatolik: {str(e)}')
+                messages.error(request, f' Umumiy xatolik: {str(e)}')
                 logger.error(f"💥 Bulk upload umumiy xatoligi: {e}")
         
         return render(request, 'admin/bulk_upload.html', {'title': 'Ommaviy yuklash'})
@@ -870,7 +870,7 @@ class PromoAdminSite(admin.AdminSite):
             },
             'message_templates': {
                 'success': get_setting('success_message', '✅ Tabriklaymiz, siz ishtirokchisiz!'),
-                'invalid_code': get_setting('invalid_code_message', '❌ Kod noto\'g\'ri, qayta urinib ko\'ring.'),
+                'invalid_code': get_setting('invalid_code_message', ' Kod noto\'g\'ri, qayta urinib ko\'ring.'),
                 'used_code': get_setting('used_code_message', '🔁 Bu kod ishlatilgan.'),
                 'expired_code': get_setting('expired_code_message', '⏰ Kod muddati tugagan.'),
                 'rate_limit': get_setting('rate_limit_message', '⚠️ Ko\'p urinish, keyinroq urinib ko\'ring.'),

@@ -61,7 +61,7 @@ def generate_promo_codes(count=100, prefix="SUPER", length=6):
         if len(created_codes) > 10:
             print(f"   ... va yana {len(created_codes) - 10} ta kod")
     else:
-        print("❌ Hech qanday kod yaratilmadi!")
+        print(" Hech qanday kod yaratilmadi!")
 
 def create_test_codes():
     """Test uchun maxsus kodlar yaratish"""
@@ -126,7 +126,7 @@ if __name__ == "__main__":
         count = int(count) if count else 50
         
         if count <= 0:
-            print("❌ Kod soni 0 dan katta bo'lishi kerak!")
+            print(" Kod soni 0 dan katta bo'lishi kerak!")
             sys.exit(1)
         
         if count > 10000:
@@ -150,8 +150,8 @@ if __name__ == "__main__":
         print("\n\n⚠️  Jarayon to'xtatildi!")
         sys.exit(0)
     except ValueError:
-        print("❌ Noto'g'ri raqam kiritildi!")
+        print(" Noto'g'ri raqam kiritildi!")
         sys.exit(1)
     except Exception as e:
-        print(f"❌ Xatolik yuz berdi: {str(e)}")
+        print(f" Xatolik yuz berdi: {str(e)}")
         sys.exit(1)

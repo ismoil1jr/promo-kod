@@ -130,7 +130,7 @@ PROMO123
 
 ### Tizim javoblari:
 - ✅ `Tabriklaymiz, siz ishtirokchisiz!`
-- ❌ `Kod noto'g'ri, qayta urinib ko'ring.`
+-  `Kod noto'g'ri, qayta urinib ko'ring.`
 - ⚠️ `Ko'p urinish, keyinroq urinib ko'ring.`
 - 🔁 `Bu kod ishlatilgan.`
 

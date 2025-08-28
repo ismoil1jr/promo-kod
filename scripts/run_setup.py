@@ -57,7 +57,7 @@ def setup_system_settings():
         ('max_attempts_per_phone', '5', 'Maksimal urinishlar soni'),
         ('rate_limit_period', '3600', 'Rate limit muddati (soniya)'),
         ('success_message', '✅ Tabriklaymiz, siz ishtirokchisiz!', 'Muvaffaqiyatli xabar'),
-        ('invalid_code_message', '❌ Kod noto\'g\'ri, qayta urinib ko\'ring.', 'Noto\'g\'ri kod xabari'),
+        ('invalid_code_message', ' Kod noto\'g\'ri, qayta urinib ko\'ring.', 'Noto\'g\'ri kod xabari'),
         ('used_code_message', '🔁 Bu kod ishlatilgan.', 'Ishlatilgan kod xabari'),
         ('expired_code_message', '⏰ Kod muddati tugagan.', 'Muddati tugagan kod xabari'),
         ('rate_limit_message', '⚠️ Ko\'p urinish, keyinroq urinib ko\'ring.', 'Rate limit xabari'),
@@ -113,7 +113,7 @@ def main():
         print("   Password: admin123 (o'zgartirishni unutmang!)")
         
     except Exception as e:
-        print(f"❌ Xatolik: {str(e)}")
+        print(f" Xatolik: {str(e)}")
         return False
     
     return True

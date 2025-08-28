@@ -66,7 +66,7 @@ class SMSAttempt(models.Model):
         ordering = ['-created_at']
 
     def __str__(self):
-        return f"{self.phone_number} - {self.promo_code} - {'✅' if self.is_successful else '❌'}"
+        return f"{self.phone_number} - {self.promo_code} - {'✅' if self.is_successful else ''}"
 
     def save(self, *args, **kwargs):
         if not self.region and self.phone_number:
