@@ -298,7 +298,7 @@ class XMLtoJSONWebhookView(View):
                     if success:
                         status_text = "success"
                 except PromoCode.DoesNotExist:
-                    reply_text = " Kod noto‘g‘ri"
+                    reply_text = "Kod noto‘g‘ri"
 
                 # Attempt yangilash
                 attempt.is_successful = (status_text == "success")
@@ -356,7 +356,7 @@ class UniversalSMSWebhookView(View):
                     if success:
                         status_text = "success"
                 except PromoCode.DoesNotExist:
-                    reply_text = " Kod noto‘g‘ri"
+                    reply_text = "Kod noto‘g‘ri"
 
                 # Attempt yangilash
                 attempt.is_successful = (status_text == "success")
@@ -411,7 +411,7 @@ class SMSWebhookView(View):
                     promo = PromoCode.objects.get(code=content)
                     reply_text, success = _build_reply_for_code(promo, msisdn)
                 except PromoCode.DoesNotExist:
-                    reply_text = " Kod noto‘g‘ri. Iltimos, qaytadan urinib ko‘ring."
+                    reply_text = "Kod noto‘g‘ri. Iltimos, qaytadan urinib ko‘ring."
                     success = False
 
                 # 3. Attempt yangilash
@@ -421,8 +421,8 @@ class SMSWebhookView(View):
                 attempt.save()
 
                 # 4. SMS yuborish/log
-                print(reply_text)
-                send_sms(msisdn, reply_text)
+                res = send_sms(msisdn, reply_text)
+                logger.error(f"sending sms data to user: {res}")
 
             # 5. Har doim JSON ok qaytarish
             return JsonResponse({"status": "ok"})
@@ -450,7 +450,7 @@ def sms_webhook(request):
         # 🔒 Telefon bloklanganmi?
         blocked = PhoneNumberBlock.objects.filter(phone_number=phone).first()
         if blocked and blocked.is_blocked():
-            reply = " Siz vaqtincha bloklangansiz. Keyinroq urinib ko‘ring."
+            reply = "Siz vaqtincha bloklangansiz. Keyinroq urinib ko‘ring."
             SMSAttempt.from_request(phone, message, originator, reply, False)
             return JsonResponse({"status": "error", "message": reply})
 
@@ -458,7 +458,7 @@ def sms_webhook(request):
         try:
             promo = PromoCode.objects.get(code=message)
         except PromoCode.DoesNotExist:
-            reply = " Kod noto‘g‘ri. Iltimos, qaytadan urinib ko‘ring."
+            reply = "Kod noto‘g‘ri. Iltimos, qaytadan urinib ko‘ring."
             SMSAttempt.from_request(phone, message, originator, reply, False)
             # bloklash hisobini oshirish
             if blocked:
@@ -473,13 +473,13 @@ def sms_webhook(request):
 
         # ✅ Kod to‘g‘ri va hali ishlatilmaganmi?
         if promo.check_and_use(phone):
-            reply = f"✅ Tabriklaymiz! {promo.code} muvaffaqiyatli tasdiqlandi."
+            reply = f"Tabriklaymiz! {promo.code} muvaffaqiyatli tasdiqlandi."
             SMSAttempt.from_request(phone, promo.code, originator, reply, True)
             # Javobni qaytarish
             return JsonResponse({"status": "success", "message": reply})
 
         else:
-            reply = " Bu kod allaqachon ishlatilgan yoki muddati tugagan."
+            reply = "Bu kod allaqachon ishlatilgan yoki muddati tugagan."
             SMSAttempt.from_request(phone, promo.code, originator, reply, False)
             return JsonResponse({"status": "error", "message": reply})
 
@@ -592,7 +592,7 @@ class SMSReceiveView(View):
 
             # Muvaffaqiyatli bo'lsa
             attempt.is_successful = True
-            attempt.response_message = "Promo-kod qabul qilindi. Siz g'olibsiz!"
+            attempt.response_message = "Promo-kod qabul qilindi."
             attempt.save()
 
             Winner.objects.create(
@@ -677,3 +677,4 @@ def admin_dashboard_view(request):
         'system_load': 25,
     }
     return render(request, 'admin/index.html', context)
+ 
