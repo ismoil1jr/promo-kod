@@ -23,6 +23,8 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 
+from .send_sms import send_sms
+
 from .models import (
     PromoCode,
     SMSAttempt,
@@ -155,26 +157,7 @@ def _parse_incoming_request(body, content_type):
 
     return items
 
-@csrf_exempt
-def check_promocode(request):
-    if request.method != "POST":
-        return JsonResponse({"status": "error", "message": "Faqat POST so‘rov ruxsat etiladi"})
 
-    code = request.POST.get("code")
-    phone = request.POST.get("phone")
-
-    if not code or not phone:
-        return JsonResponse({"status": "error", "message": "Kod yoki telefon raqami yuborilmadi"})
-
-    try:
-        promo = PromoCode.objects.get(code=code)
-    except PromoCode.DoesNotExist:
-        return JsonResponse({"status": "error", "message": "❌ Promo kod topilmadi"})
-
-    if promo.check_and_use(phone):
-        return JsonResponse({"status": "success", "message": f"✅ {promo.code} muvaffaqiyatli tasdiqlandi"})
-    else:
-        return JsonResponse({"status": "error", "message": "❌ Bu kod allaqachon ishlatilgan yoki muddati tugagan"})
 
 def _pm_send_sms(msisdn, text):
     """
@@ -270,60 +253,13 @@ class SMSWebhookForwardView(View):
             logger.error(f"SMSWebhookForwardView error: {e}")
             return JsonResponse({"status": "error", "message": str(e)}, status=500)
         
-class SMSWebhookView(View):
-    def post(self, request, *args, **kwargs):
-        try:
-            raw_body = request.body.decode("utf-8")
-            data = None
-
-            # JSON kelgan bo‘lsa
-            if request.content_type == "application/json":
-                data = json.loads(raw_body)
-
-            # XML kelgan bo‘lsa
-            elif request.content_type in ["application/xml", "text/xml"]:
-                data = xmltodict.parse(raw_body)
-
-            else:
-                return JsonResponse(
-                    {"status": "error", "message": "Unsupported content type", "raw_body": raw_body},
-                    status=400
-                )
-
-            # 📝 XMLni tozalab olish
-            if "sms-request" in data:
-                msg = data["sms-request"]["message"]
-                phone = msg.get("@msisdn")
-                service_number = msg.get("@service-number", "2600")
-
-                # <content> ichidagi text
-                content = msg.get("content", "")
-                if isinstance(content, dict):
-                    message = (content.get("#text") or "").strip()
-                else:
-                    message = str(content).strip()
-
-                logger.info(f"XML SMS: phone={phone}, service={service_number}, text={message}")
-
-            else:
-                logger.info(f"JSON SMS: {data}")
-
-            return JsonResponse({"status": "ok"})
-
-        except Exception as e:
-            logger.error(f"Webhook parse error: {e}")
-            return JsonResponse(
-                {"status": "error", "message": str(e), "raw_body": request.body.decode("utf-8")},
-                status=400
-            )
-
 def _build_reply_for_code(promo, msisdn):
     if not promo.is_valid():
         return "Kod muddati o'tgan yoki ishlatilgan.", False
     if not promo.use_code(phone_number=msisdn):
         return "Kod allaqachon ishlatilgan.", False
     Winner.objects.create(phone_number=msisdn, promo_code=promo)
-    return "✅ Kod tasdiqlandi! Siz g'olibsiz!", True
+    return "Kod tasdiqlandi! Siz g'olibsiz!", True
 
 @method_decorator(csrf_exempt, name='dispatch')
 class XMLtoJSONWebhookView(View):
@@ -440,6 +376,60 @@ class UniversalSMSWebhookView(View):
             logger.error(f"SMSWebhook error: {str(e)}")
             return JsonResponse({"status": "error", "message": str(e)}, status=400)
 
+@method_decorator(csrf_exempt, name="dispatch")
+class SMSWebhookView(View):
+    """
+    XML kiruvchi requestni qabul qiladi, 
+    har bir xabarni tekshiradi va JSON ok javob qaytaradi.
+    """
+    def post(self, request, *args, **kwargs):
+        try:
+            body = request.body.decode("utf-8")
+            root = ET.fromstring(body)
+            
+            for msg in root.findall("message"):
+                msisdn = _normalize_phone(msg.attrib.get("msisdn"))
+                content_el = msg.find("content")
+                content = (content_el.text or "").strip().upper() if content_el is not None else ""
+
+                if not msisdn or not content:
+                    continue  # bo‘sh qiymat bo‘lsa e’tiborga olmaymiz
+
+                # 1. SMSAttempt log
+                attempt = SMSAttempt.objects.create(
+                    phone_number=msisdn,
+                    promo_code=content,
+                    is_successful=False,
+                    response_message="Initial",
+                    is_valid=False,
+                    received_at=timezone.now(),
+                    originator=msg.attrib.get("service-number")
+                )
+
+                # 2. Promo tekshirish
+                try:
+                    promo = PromoCode.objects.get(code=content)
+                    reply_text, success = _build_reply_for_code(promo, msisdn)
+                except PromoCode.DoesNotExist:
+                    reply_text = "❌ Kod noto‘g‘ri. Iltimos, qaytadan urinib ko‘ring."
+                    success = False
+
+                # 3. Attempt yangilash
+                attempt.is_successful = success
+                attempt.response_message = reply_text
+                attempt.is_valid = success
+                attempt.save()
+
+                # 4. SMS yuborish/log
+                send_sms(msisdn, reply_text)
+
+            # 5. Har doim JSON ok qaytarish
+            return JsonResponse({"status": "ok"})
+
+        except Exception as e:
+            logger.error(f"SMSWebhookView error: {e}")
+            return JsonResponse({"status": "error", "message": str(e)}, status=400)
+
 SMS_GATEWAY_URL = "https://send.smsxabar.uz/broker-api/send"
 LOGIN = "superbaraban"
 PASSWORD = "oC%1Xq*№.)|*8q"
@@ -450,38 +440,26 @@ def sms_webhook(request):
     if request.method != "POST":
         return JsonResponse({"status": "error", "message": "Faqat POST ruxsat etiladi"})
 
-    raw_body = request.body.decode("utf-8")
     try:
-        # 1️⃣ Avval JSON sifatida parse qilishga urinamiz
-        try:
-            data = json.loads(raw_body)
-            phone = data.get("msisdn")
-            message = data.get("content", "").strip().upper()
-            originator = data.get("service-number", "2600")
-        except json.JSONDecodeError:
-            # 2️⃣ Agar JSON bo‘lmasa → XML sifatida parse qilamiz
-            root = ET.fromstring(raw_body)
-            msg = root.find("message")
-            phone = msg.attrib.get("msisdn")
-            originator = msg.attrib.get("service-number", "2600")
-            content_node = msg.find("content")
-            message = (content_node.text or "").strip().upper()
+        data = json.loads(request.body.decode("utf-8"))
+        phone = data.get("msisdn")
+        message = data.get("content", "").strip().upper()
+        originator = data.get("service-number", "2600")
 
-        # 🔎 Promo kodni tekshirish (sizning kod logikangiz)
-        from .models import PromoCode, PhoneNumberBlock, SMSAttempt
-        from django.utils import timezone
-
+        # 🔒 Telefon bloklanganmi?
         blocked = PhoneNumberBlock.objects.filter(phone_number=phone).first()
         if blocked and blocked.is_blocked():
             reply = "❌ Siz vaqtincha bloklangansiz. Keyinroq urinib ko‘ring."
             SMSAttempt.from_request(phone, message, originator, reply, False)
             return JsonResponse({"status": "error", "message": reply})
 
+        # 🔎 Promo kodni tekshiramiz
         try:
             promo = PromoCode.objects.get(code=message)
         except PromoCode.DoesNotExist:
             reply = "❌ Kod noto‘g‘ri. Iltimos, qaytadan urinib ko‘ring."
             SMSAttempt.from_request(phone, message, originator, reply, False)
+            # bloklash hisobini oshirish
             if blocked:
                 blocked.register_attempt()
             else:
@@ -492,21 +470,21 @@ def sms_webhook(request):
                 )
             return JsonResponse({"status": "error", "message": reply})
 
+        # ✅ Kod to‘g‘ri va hali ishlatilmaganmi?
         if promo.check_and_use(phone):
             reply = f"✅ Tabriklaymiz! {promo.code} muvaffaqiyatli tasdiqlandi."
             SMSAttempt.from_request(phone, promo.code, originator, reply, True)
+            # Javobni qaytarish
             return JsonResponse({"status": "success", "message": reply})
+
         else:
             reply = "❌ Bu kod allaqachon ishlatilgan yoki muddati tugagan."
             SMSAttempt.from_request(phone, promo.code, originator, reply, False)
             return JsonResponse({"status": "error", "message": reply})
 
     except Exception as e:
-        return JsonResponse({
-            "status": "error",
-            "message": str(e),
-            "raw_body": raw_body  # Debug uchun
-        })
+        return JsonResponse({"status": "error", "message": str(e)})
+    
 
 def test_sms(request):
     """
@@ -640,19 +618,12 @@ class PlayMobileStatusView(View):
     """
     def post(self, request, *args, **kwargs):
         try:
-            body = request.body.decode("utf-8")
-
-            # JSON parse qilish
-            data = json.loads(body)
-
+            # JSON expected. Agar XML kelsa, kerak bo'lsa xuddi webhookdagidek parse qilsa bo'ladi.
+            data = json.loads(request.body.decode("utf-8"))
             messages = data.get("messages", []) if isinstance(data, dict) else []
-
-            # Loglash
+            # hozir loglash yoki kerak bo'lsa SMSAttempt bilan bog'lab qo'yish mumkin
             logger.info(f"PlayMobile DLR: {messages}")
-
-            # Agar kelgan ma'lumotni SMSAttempt bilan bog'lamoqchi bo'lsangiz shu yerda ishlash mumkin
             return JsonResponse({"status": "ok"})
-
         except Exception as e:
             logger.error(f"DLR parse error: {e}")
             return JsonResponse({"status": "error", "message": str(e)}, status=400)
