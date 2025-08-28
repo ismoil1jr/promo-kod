@@ -421,6 +421,7 @@ class SMSWebhookView(View):
                 attempt.save()
 
                 # 4. SMS yuborish/log
+                print(reply_text)
                 send_sms(msisdn, reply_text)
 
             # 5. Har doim JSON ok qaytarish
