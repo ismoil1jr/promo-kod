@@ -869,11 +869,11 @@ class PromoAdminSite(admin.AdminSite):
                 'block_period': int(get_setting('block_period', '3600')),
             },
             'message_templates': {
-                'success': get_setting('success_message', '✅ Tabriklaymiz, siz ishtirokchisiz!'),
-                'invalid_code': get_setting('invalid_code_message', '❌ Kod noto\'g\'ri, qayta urinib ko\'ring.'),
-                'used_code': get_setting('used_code_message', '🔁 Bu kod ishlatilgan.'),
-                'expired_code': get_setting('expired_code_message', '⏰ Kod muddati tugagan.'),
-                'rate_limit': get_setting('rate_limit_message', '⚠️ Ko\'p urinish, keyinroq urinib ko\'ring.'),
+                'success': get_setting('success_message', 'Tabriklaymiz, siz ishtirokchisiz!'),
+                'invalid_code': get_setting('invalid_code_message', 'Kod noto\'g\'ri, qayta urinib ko\'ring.'),
+                'used_code': get_setting('used_code_message', 'Bu kod ishlatilgan.'),
+                'expired_code': get_setting('expired_code_message', 'Kod muddati tugagan.'),
+                'rate_limit': get_setting('rate_limit_message', 'Ko\'p urinish, keyinroq urinib ko\'ring.'),
             },
             'db_stats': {
                 'total_codes': PromoCode.objects.count(),
