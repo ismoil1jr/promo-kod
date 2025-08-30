@@ -869,7 +869,7 @@ class PromoAdminSite(admin.AdminSite):
                 'block_period': int(get_setting('block_period', '3600')),
             },
             'message_templates': {
-                'success': get_setting('success_message', '✅ Tabriklaymiz, siz ishtirokchisiz!'),
+                'success': get_setting('success_message', '✅ Tabriklaymiz, sizning kodingiz tastiqlandi!'),
                 'invalid_code': get_setting('invalid_code_message', '❌ Kod noto\'g\'ri, qayta urinib ko\'ring.'),
                 'used_code': get_setting('used_code_message', '🔁 Bu kod ishlatilgan.'),
                 'expired_code': get_setting('expired_code_message', '⏰ Kod muddati tugagan.'),
