@@ -56,7 +56,7 @@ def setup_system_settings():
         ('sms_from_number', '1005', 'SMS yuboruvchi raqam'),
         ('max_attempts_per_phone', '5', 'Maksimal urinishlar soni'),
         ('rate_limit_period', '3600', 'Rate limit muddati (soniya)'),
-        ('success_message', 'Tabriklaymiz, sizning kodingiz tastiqlandi!', 'Muvaffaqiyatli xabar'),
+        ('success_message', '✅ Kod tasdiqlandi', 'Muvaffaqiyatli xabar'),
         ('invalid_code_message', ' Kod noto\'g\'ri, qayta urinib ko\'ring.', 'Noto\'g\'ri kod xabari'),
         ('used_code_message', '🔁 Bu kod ishlatilgan.', 'Ishlatilgan kod xabari'),
         ('expired_code_message', '⏰ Kod muddati tugagan.', 'Muddati tugagan kod xabari'),
