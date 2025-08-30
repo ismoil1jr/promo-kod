@@ -259,7 +259,7 @@ def _build_reply_for_code(promo, msisdn):
     if not promo.use_code(phone_number=msisdn):
         return "Kod allaqachon ishlatilgan.", False
     Winner.objects.create(phone_number=msisdn, promo_code=promo)
-    return "Kod tasdiqlandi, siz ishtirokchisiz!", True
+    return "Kod tasdiqlandi!", True
 
 @method_decorator(csrf_exempt, name='dispatch')
 class XMLtoJSONWebhookView(View):
