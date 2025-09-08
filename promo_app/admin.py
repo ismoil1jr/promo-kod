@@ -136,6 +136,8 @@ class PromoAdminSite(admin.AdminSite):
             path('settings/', self.admin_view(self.settings_view), name='settings'),
             path('api/export-statistics/', self.admin_view(self.api_export_statistics), name='api_export_statistics'),
             path('api/generate-report/', self.admin_view(self.api_generate_report), name='api_generate_report'),
+            path('random-winner/', self.admin_view(self.random_winner_view), name='random_winner'),
+
         ]
         return custom_urls + urls
     
@@ -679,61 +681,23 @@ class PromoAdminSite(admin.AdminSite):
         return render(request, 'admin/bulk_upload.html', {'title': 'Ommaviy yuklash'})
     
     def random_winner_view(self, request):
-        if request.method == 'POST':
-            try:
-                # Faqat muvaffaqiyatli urinish qilgan va g'olib bo'lmagan raqamlarni olish
-                successful_phones = SMSAttempt.objects.filter(
-                    is_successful=True
-                ).exclude(
-                    phone_number__in=Winner.objects.values_list('phone_number', flat=True)
-                ).values_list('phone_number', flat=True).distinct()
-                
-                if successful_phones:
-                    winner_phone = random.choice(list(successful_phones))
-                    
-                    # G'olibning ishlatgan kodini topish
-                    winner_attempt = SMSAttempt.objects.filter(
-                        phone_number=winner_phone,
-                        is_successful=True
-                    ).first()
-                    
-                    if winner_attempt:
-                        promo_code = PromoCode.objects.filter(
-                            code=winner_attempt.promo_code
-                        ).first()
-                        
-                        if promo_code:
-                            Winner.objects.create(
-                                phone_number=winner_phone,
-                                promo_code=promo_code,
-                                prize_description=request.POST.get('prize_description', 'Sovrin')
-                            )
-                            
-                            messages.success(
-                                request, 
-                                f'G\'olib tanlandi: {winner_phone} (Kod: {promo_code.code})'
-                            )
-                        else:
-                            messages.error(request, 'Promo kod topilmadi.')
-                    else:
-                        messages.error(request, 'Muvaffaqiyatli urinish topilmadi.')
-                else:
-                    messages.warning(request, 'G\'olib tanlash uchun ishtirokchilar yo\'q.')
-            except Exception as e:
-                messages.error(request, f'Xatolik: {str(e)}')
+        # Eng ko'p to'g'ri yuborgan viloyatni topish va 10 ta noyob telefon raqam
+        regions_stats = SMSAttempt.objects.values('region').annotate(
+            successful=Count('id', filter=Q(is_successful=True))
+        ).filter(successful__gt=0).order_by('-successful')
         
-        # Mavjud g'oliblar ro'yxati
-        winners = Winner.objects.all().order_by('-selected_at')
-        eligible_count = SMSAttempt.objects.filter(
-            is_successful=True
-        ).exclude(
-            phone_number__in=Winner.objects.values_list('phone_number', flat=True)
-        ).values('phone_number').distinct().count()
+        max_phones = []
+        if regions_stats.exists():
+            max_region = regions_stats.first()
+            max_phones_query = SMSAttempt.objects.filter(
+                region=max_region['region'], 
+                is_successful=True
+            ).values_list('phone_number', flat=True).distinct()
+            max_phones = list(max_phones_query.order_by('?')[:10])  # Random 10 ta
         
         context = {
             'title': 'Tasodifiy g\'olib tanlash',
-            'winners': winners,
-            'eligible_count': eligible_count,
+            'max_phones': json.dumps(max_phones),
         }
         
         return render(request, 'admin/random_winner.html', context)
