@@ -63,7 +63,7 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': 'promo_db',      # PostgreSQL bazangiz nomi
-        'USER': 'postgres',    # PostgreSQL user nomi
+        'USER': 'promo_admin',    # PostgreSQL user nomi
         'PASSWORD': '123',      # PostgreSQL parol
         'HOST': '127.0.0.1',      # agar server boshqa joyda bo‘lsa IP yoziladi
         'PORT': '5432',           # PostgreSQL default port
