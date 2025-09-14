@@ -681,25 +681,15 @@ class PromoAdminSite(admin.AdminSite):
         return render(request, 'admin/bulk_upload.html', {'title': 'Ommaviy yuklash'})
     
     def random_winner_view(self, request):
-        # Eng ko'p to'g'ri yuborgan viloyatni topish va 10 ta noyob telefon raqam
-        regions_stats = SMSAttempt.objects.values('region').annotate(
-            successful=Count('id', filter=Q(is_successful=True))
-        ).filter(successful__gt=0).order_by('-successful')
-        
-        max_phones = []
-        if regions_stats.exists():
-            max_region = regions_stats.first()
-            max_phones_query = SMSAttempt.objects.filter(
-                region=max_region['region'], 
-                is_successful=True
-            ).values_list('phone_number', flat=True).distinct()
-            max_phones = list(max_phones_query.order_by('?')[:10])  # Random 10 ta
-        
+        # Bazadan random 10 ta muvaffaqiyatli telefon raqam olish
+        successful_attempts = SMSAttempt.objects.filter(is_successful=True).values_list('phone_number', flat=True).distinct()
+        max_phones = list(successful_attempts.order_by('?')[:10])  # Random 10 ta
+
         context = {
             'title': 'Tasodifiy g\'olib tanlash',
             'max_phones': json.dumps(max_phones),
         }
-        
+
         return render(request, 'admin/random_winner.html', context)
 
     def sms_logs_view(self, request):

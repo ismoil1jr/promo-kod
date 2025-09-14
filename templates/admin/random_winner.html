@@ -1,107 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Random Phone Animation</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(180deg, #0a2a4d, #123d6b);
+      color: white;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      height: 100vh;
+    }
 
-{% load static %}
+    .top-logo, .bottom-logo {
+      margin: 2px;
+      height: 150px;
+      cursor: pointer;
+    }
 
-{% block content %}
-<div class="modern-card">
-  <div class="card-body" style="text-align:center;">
-    <canvas id="wheelCanvas" width="500" height="500" style="border-radius:50%;"></canvas>
-    <div style="margin-top:2rem;">
-      <button id="spinBtn" class="modern-btn btn-warning" style="border: 1px dashed black; border-radius: 15px; font-size:1.5rem; padding:1rem 2rem;">
-        <i class="fas fa-sync-alt"></i> Barabanni Aylantir
-      </button>
-    </div>
-    <div id="winnerDisplay" style="margin-top:2rem; font-size:4rem; font-weight:bold; color:green; display:none;">
-      <span id="winnerPhone"></span>
-    </div>
-  </div>
-</div>
+    .phone-number {
+      font-size: 4.5rem;
+      font-weight: bold;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      letter-spacing: 4px;
+    }
 
-<script>
-const canvas = document.getElementById("wheelCanvas");
-const ctx = canvas.getContext("2d");
+    .digit {
+      display: inline-block;
+      overflow: hidden;
+      height: 5rem;
+      width: 3rem;
+      text-align: center;
+      position: relative;
+    }
 
-// Backend dan 10 ta telefon raqam
-const participants = {{ max_phones|safe }};
+    .roller {
+      display: flex;
+      flex-direction: column;
+      animation: spin 0.9s ease-out forwards;
+    }
 
-let startAngle = 0;
-let spinTimeout = null;
-let spinAngleStart = 0;
-let spinTime = 0;
-let spinTimeTotal = 0;
-let arc = Math.PI * 2 / participants.length;
+    @keyframes spin {
+      0% { transform: translateY(0); }
+      100% { transform: translateY(-90%); }
+    }
 
-function drawRouletteWheel() {
-  ctx.clearRect(0, 0, 500, 500);
-  ctx.strokeStyle = "black";
-  ctx.lineWidth = 2;
-  ctx.font = "14px Arial";
+    .space {
+      width: 1rem;
+    }
+  </style>
+</head>
+<body>
+ <!-- Top Logo -->
+ <div class="top-logo" id="topLogo">
+   <img src="https://jonyrich.uz/static/images/logo.png" alt="Top Logo" height="150">
+ </div>
 
-  for (let i = 0; i < participants.length; i++) {
-    const angle = startAngle + i * arc;
-    ctx.fillStyle = i % 2 === 0 ? "#f8b400" : "#f85f73";
+ <!-- Phone Number -->
+ <div class="phone-number" id="phoneNumber"></div>
 
-    ctx.beginPath();
-    ctx.arc(250, 250, 250, angle, angle + arc, false);
-    ctx.arc(250, 250, 0, angle + arc, angle, true);
-    ctx.fill();
+ <!-- Bottom Logo -->
+ <div class="bottom-logo" id="bottomLogo">
+   <img src="https://jonyrich.uz/static/images/jony-rich.png" alt="Bottom Logo" height="150">
+ </div>
 
-    ctx.save();
-    ctx.fillStyle = "white";
-    ctx.translate(
-      250 + Math.cos(angle + arc / 2) * 150,
-      250 + Math.sin(angle + arc / 2) * 150
-    );
-    ctx.rotate(angle + arc / 2);
-    const text = participants[i];
-    ctx.fillText(text, -ctx.measureText(text).width / 2, 0);
-    ctx.restore();
-  }
+  <script>
+    // Bazadan kelgan telefon raqamlarini olish
+    const phoneNumbers = JSON.parse('{{ max_phones|escapejs }}');
 
-  ctx.fillStyle = "black";
-  ctx.beginPath();
-  ctx.moveTo(250 - 15, 10);
-  ctx.lineTo(250 + 15, 10);
-  ctx.lineTo(250, 50);
-  ctx.fill();
-}
+    let usedNumbers = new Set();
 
-function rotateWheel() {
-  spinTime += 30;
-  if (spinTime >= spinTimeTotal) {
-    stopRotateWheel();
-    return;
-  }
-  const spinAngle = spinAngleStart - easeOut(spinTime, 0, spinAngleStart, spinTimeTotal);
-  startAngle += (spinAngle * Math.PI / 180);
-  drawRouletteWheel();
-  spinTimeout = setTimeout(rotateWheel, 30);
-}
+    function animatePhone(phone) {
+      const container = document.getElementById("phoneNumber");
+      container.innerHTML = "";
 
-function stopRotateWheel() {
-  clearTimeout(spinTimeout);
-  const degrees = startAngle * 180 / Math.PI + 90;
-  const arcd = arc * 180 / Math.PI;
-  const index = Math.floor((360 - degrees % 360) / arcd);
-  const winner = participants[index];
+      phone.split("").forEach((ch, i) => {
+        if (ch === " ") {
+          const space = document.createElement("div");
+          space.className = "space";
+          container.appendChild(space);
+        } else if (!isNaN(ch)) {
+          const digit = document.createElement("div");
+          digit.className = "digit";
 
-  document.getElementById("winnerPhone").innerText = winner;
-  document.getElementById("winnerDisplay").style.display = "block";
-}
+          const roller = document.createElement("div");
+          roller.className = "roller";
+          roller.style.animationDelay = `${i * 0.54}s`; // 0.54 sekunddan ketma-ket animatsiya
 
-function easeOut(t, b, c, d) {
-  const ts = (t /= d) * t;
-  const tc = ts * t;
-  return b + c * (tc + -3 * ts + 3 * t);
-}
+          const steps = 8;
+          for (let j = 0; j < steps; j++) {
+            const span = document.createElement("span");
+            span.textContent = Math.floor(Math.random() * 10);
+            roller.appendChild(span);
+          }
+          const finalSpan = document.createElement("span");
+          finalSpan.textContent = ch;
+          roller.appendChild(finalSpan);
 
-document.getElementById("spinBtn").addEventListener("click", () => {
-  spinAngleStart = Math.random() * 10 + 10;
-  spinTime = 0;
-  spinTimeTotal = Math.random() * 3000 + 4000;
-  rotateWheel();
-  document.getElementById("winnerDisplay").style.display = "none";
-});
+          digit.appendChild(roller);
+          container.appendChild(digit);
+        } else {
+          const digit = document.createElement("div");
+          digit.className = "digit";
+          const span = document.createElement("span");
+          span.textContent = ch;
+          digit.appendChild(span);
+          container.appendChild(digit);
+        }
+      });
+    }
 
-drawRouletteWheel();
-</script>
-{% endblock %}
+    function getUniquePhone() {
+      if (phoneNumbers.length === 0) {
+        alert("Bazadan telefon raqamlari topilmadi!");
+        return null;
+      }
+      if (usedNumbers.size === phoneNumbers.length) {
+        alert("Barcha raqamlar ishlatilgan!");
+        return null;
+      }
+      let phone;
+      do {
+        phone = phoneNumbers[Math.floor(Math.random() * phoneNumbers.length)];
+      } while (usedNumbers.has(phone));
+      usedNumbers.add(phone);
+      return phone;
+    }
+
+    function startRandomAnimation() {
+      const phone = getUniquePhone();
+      if (phone) animatePhone(phone);
+    }
+
+    document.getElementById("topLogo").addEventListener("click", startRandomAnimation);
+    document.getElementById("bottomLogo").addEventListener("click", startRandomAnimation);
+  </script>
+</body>
+</html>
