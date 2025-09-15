@@ -95,6 +95,18 @@
             /* Transitions */
             --transition: all 0.2s ease-in-out;
         }
+
+        /* 🌙 Dark mode */
+        body.dark-mode {
+            --bg-primary: #1e293b;
+            --bg-secondary: #0f172a;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --gray-200: #334155;
+            --gray-300: #475569;
+            --gray-50: #1e293b;
+        }
         
         * {
             margin: 0;
@@ -283,6 +295,8 @@
             border-radius: var(--radius-lg);
             font-size: 0.875rem;
             transition: var(--transition);
+            background: var(--bg-primary);
+            color: var(--text-primary);
         }
         
         .form-input:focus {
@@ -350,6 +364,9 @@
             <div class="sidebar-header">
                 <h1><i class="fas fa-sms"></i> Promo Admin</h1>
                 <p>Boshqaruv paneli</p>
+                <button id="toggle-theme" class="modern-btn btn-outline" style="margin-top: 1rem;">
+                    <i class="fas fa-moon"></i> <span>Dark Mode</span>
+                </button>
             </div>
             
             <nav>
@@ -424,6 +441,35 @@
                     link.classList.add('active');
                 }
             });
+        });
+
+        // 🌙 Dark mode toggle with persistence
+        const toggleTheme = document.getElementById('toggle-theme');
+        const themeIcon = toggleTheme.querySelector('i');
+        const themeText = toggleTheme.querySelector('span');
+
+        // Load saved theme
+        const savedTheme = localStorage.getItem('theme');
+        if (savedTheme === 'dark') {
+            document.body.classList.add('dark-mode');
+            themeIcon.className = 'fas fa-sun';
+            themeText.textContent = ' Light Mode';
+        }
+
+        // Toggle theme
+        toggleTheme.addEventListener('click', () => {
+            document.body.classList.toggle('dark-mode');
+            const isDark = document.body.classList.contains('dark-mode');
+
+            if (isDark) {
+                localStorage.setItem('theme', 'dark');
+                themeIcon.className = 'fas fa-sun';
+                themeText.textContent = ' Light Mode';
+            } else {
+                localStorage.setItem('theme', 'light');
+                themeIcon.className = 'fas fa-moon';
+                themeText.textContent = ' Dark Mode';
+            }
         });
     </script>
 </body>

@@ -14,7 +14,7 @@
     <div class="card-body">
         <!-- Real-time statistika kartlari -->
         <div class="modern-grid grid-4">
-            <div class="stat-card" style="background: linear-gradient(135deg, var(--primary-50) 0%, var(--primary-100) 100%); border-left: 4px solid var(--primary);">
+            <div class="stat-card" style="background: linear-gradient(135deg, background-color: #1E293B;); border-left: 4px solid var(--primary);">
                 <div class="stat-number" id="totalCodes">{{ stats.total_codes }}</div>
                 <div class="stat-label">
                     <i class="fas fa-ticket-alt"></i> Jami Kodlar
@@ -36,11 +36,11 @@
             </div>
             
             <div class="stat-card" style="background: linear-gradient(135deg, var(--success-50) 0%, var(--success-100) 100%); border-left: 4px solid var(--success);">
-                <div class="stat-number" id="totalAttempts" style="color: var(--success);">{{ stats.total_attempts }}</div>
-                <div class="stat-label">
+                <div class="stat-number" id="totalAttempts" style="color: var(--success); background-color: #1E293B;">{{ stats.total_attempts }}</div>
+                <div class="stat-label" style="background-color: #1E293B;">
                     <i class="fas fa-sms"></i> SMS Urinishlar
                 </div>
-                <div class="stat-details">
+                <div class="stat-details" style="background-color: #1E293B;">
                     <div class="stat-detail">
                         <span><i class="fas fa-check"></i> Muvaffaqiyatli:</span>
                         <span class="badge badge-success">{{ stats.successful_attempts }}</span>
@@ -56,7 +56,7 @@
                 </div>
             </div>
             
-            <div class="stat-card" style="background: linear-gradient(135deg, var(--info-50) 0%, var(--info-100) 100%); border-left: 4px solid var(--info);">
+            <div class="stat-card" style="background: linear-gradient(135deg, background-color: #1E293B;); border-left: 4px solid var(--info);">
                 <div class="stat-number" style="color: var(--info);">{{ stats.unique_phones }}</div>
                 <div class="stat-label">
                     <i class="fas fa-users"></i> Noyob Foydalanuvchilar
@@ -73,7 +73,7 @@
                 </div>
             </div>
             
-            <div class="stat-card" style="background: linear-gradient(135deg, var(--warning-50) 0%, var(--warning-100) 100%); border-left: 4px solid var(--warning);">
+            <div class="stat-card" style="background: linear-gradient(135deg, background-color: #1E293B); border-left: 4px solid var(--warning);">
                 <div class="stat-number" style="color: var(--warning);">{{ stats.winners_count }}</div>
                 <div class="stat-label">
                     <i class="fas fa-trophy"></i> G'oliblar
@@ -102,7 +102,7 @@
                     Eng ko'p ishlatiladigan funksiyalar
                 </p>
             </div>
-            <div class="card-body">
+            <div class="card-body" style="background-color: #1E293B;">
                 <div class="modern-grid grid-4">
                     <a href="/api/admin/bulk-upload/" class="modern-btn btn-primary btn-xl" style="text-decoration: none; text-align: center; flex-direction: column; gap: var(--space); height: auto; min-height: 120px;">
                         <i class="fas fa-upload" style="font-size: 2.5rem;"></i>
@@ -205,7 +205,7 @@
                         <span class="badge badge-primary">{{ recent_winners|length }} ta</span>
                     </div>
                 </div>
-                <div class="card-body" style="padding: 0;">
+                <div class="card-body" style="padding: 0;" style="background-color: #1E293B;">
                     <div style="max-height: 500px; overflow-y: auto;">
                         {% for winner in recent_winners %}
                         <div class="winner-item" style="padding: var(--space-lg); border-bottom: 1px solid var(--border); transition: var(--transition);" 
@@ -266,7 +266,7 @@
                     Real-time tizim monitoring
                 </p>
             </div>
-            <div class="card-body">
+            <div class="card-body"style="background-color: #1E293B;">
                 <div class="modern-grid grid-4">
                     <div class="system-status" style="text-align: center; padding: var(--space-lg); background: var(--bg-secondary); border-radius: var(--radius-lg); border: 1px solid var(--success-200);">
                         <div style="width: 70px; height: 70px; background: linear-gradient(135deg, var(--success), var(--success-dark)); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto var(--space-lg); color: white; font-size: 1.75rem; box-shadow: var(--shadow-lg);">

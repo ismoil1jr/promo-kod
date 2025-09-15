@@ -137,6 +137,7 @@ class PromoAdminSite(admin.AdminSite):
             path('api/export-statistics/', self.admin_view(self.api_export_statistics), name='api_export_statistics'),
             path('api/generate-report/', self.admin_view(self.api_generate_report), name='api_generate_report'),
             path('random-winner/', self.admin_view(self.random_winner_view), name='random_winner'),
+            path('api/random-phone/', self.admin_view(self.random_phone_api), name='random_phone_api'),
 
         ]
         return custom_urls + urls
@@ -681,16 +682,36 @@ class PromoAdminSite(admin.AdminSite):
         return render(request, 'admin/bulk_upload.html', {'title': 'Ommaviy yuklash'})
     
     def random_winner_view(self, request):
-        # Bazadan random 10 ta muvaffaqiyatli telefon raqam olish
-        successful_attempts = SMSAttempt.objects.filter(is_successful=True).values_list('phone_number', flat=True).distinct()
-        max_phones = list(successful_attempts.order_by('?')[:10])  # Random 10 ta
+        # Bazadan eng ko'p tog'ri javob yuborgan foydalanuvchining telefon raqamini olish
+        top_senders = SMSAttempt.objects.filter(is_successful=True).values('phone_number').annotate(
+            correct_count=Count('id')
+        ).order_by('-correct_count')[:1]  # Faqat eng birinchi (eng ko'p tog'ri)
+
+        if top_senders:
+            top_phone = top_senders[0]['phone_number']
+            max_phones = [top_phone]
+        else:
+            max_phones = []
 
         context = {
-            'title': 'Tasodifiy g\'olib tanlash',
+            'title': 'Eng ko\'p tog\'ri javob bergan g\'olib tanlash',
             'max_phones': json.dumps(max_phones),
         }
 
         return render(request, 'admin/random_winner.html', context)
+
+    def random_phone_api(self, request):
+        # API for getting random phone from top users
+        top_senders = SMSAttempt.objects.filter(is_successful=True).values('phone_number').annotate(
+            correct_count=Count('id')
+        ).order_by('-correct_count')[:10]
+
+        if top_senders:
+            top_list = list(top_senders)
+            random_phone = random.choice(top_list)['phone_number']
+            return JsonResponse({'phone': random_phone})
+        else:
+            return JsonResponse({'phone': None})
 
     def sms_logs_view(self, request):
         # Filtr parametrlari
