@@ -104,11 +104,11 @@
       let digits = phone.replace(/\D/g,'');
       if(digits.length===12 && digits.startsWith('998')) digits=digits.slice(3);
       if(digits.length===9){
-        return "+998 "+digits.slice(0,2)+" "+digits.slice(2,5)+" "+digits.slice(5,7)+" "+digits.slice(7);
+        return +digits.slice(0,2)+" "+digits.slice(2,5)+" "+digits.slice(5,7)+" "+digits.slice(7);
       }
       if(digits.length>9) digits=digits.slice(-9);
       else if(digits.length<9) digits=digits.padStart(9,'0');
-      return "+998 "+digits.slice(0,2)+" "+digits.slice(2,5)+" "+digits.slice(5,7)+" "+digits.slice(7);
+      return +digits.slice(0,2)+" "+digits.slice(2,5)+" "+digits.slice(5,7)+" "+digits.slice(7);
     }
 
     function animatePhone(phone, animate=true){
