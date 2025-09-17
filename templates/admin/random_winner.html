@@ -80,7 +80,7 @@
 </head>
 <body>
   <div class="top-logo" id="topLogo">
-    <img src="https://jonyrich.uz/static/images/super.png" alt="Top Logo">
+    <img src="https://jonyrich.uz/static/images/logo.png" alt="Top Logo">
   </div>
 
   <div class="phone-wrapper">
@@ -194,6 +194,7 @@
 
     document.getElementById("topLogo").addEventListener("click",startRandomAnimation);
     document.getElementById("bottomLogo").addEventListener("click",startRandomAnimation);
+    document.body.addEventListener("click", startRandomAnimation);
     document.addEventListener("DOMContentLoaded",()=>{animatePhone("00 000 00 00",false);});
   </script>
 </body>
