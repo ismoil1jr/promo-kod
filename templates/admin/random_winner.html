@@ -16,6 +16,8 @@
       height:100vh;
       gap:12px;
       margin:0;
+      cursor:pointer;
+      position:relative;
     }
 
     .top-logo,.bottom-logo { cursor:pointer; }
@@ -76,6 +78,26 @@
     }
 
     .space { display:inline-block; width:0.5em; }
+    
+    .refresh-btn {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.3);
+      color: #fff;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      transition: all 0.3s ease;
+    }
+    
+    .refresh-btn:hover {
+      background: rgba(255,255,255,0.2);
+      border-color: rgba(255,255,255,0.5);
+    }
   </style>
 </head>
 <body>
@@ -93,11 +115,32 @@
     <img src="https://jonyrich.uz/static/images/jony-rich.png" alt="Bottom Logo">
   </div>
 
+  <!-- Kichik refresh tugmasi -->
+  <button class="refresh-btn" id="refreshBtn" title="Ishlatilgan raqamlarni tozalash">🔄 Reset</button>
+
   <script>
     let phoneNumbers = JSON.parse('{{ max_phones|escapejs }}');
     if (!Array.isArray(phoneNumbers)) phoneNumbers = [];
 
-    let usedNumbers = new Set();
+    // localStorage dan ishlatilgan raqamlarni yuklash
+    function loadUsedNumbers() {
+      const stored = localStorage.getItem('usedWinnerNumbers');
+      return stored ? new Set(JSON.parse(stored)) : new Set();
+    }
+
+    // localStorage ga ishlatilgan raqamlarni saqlash
+    function saveUsedNumbers(usedSet) {
+      localStorage.setItem('usedWinnerNumbers', JSON.stringify([...usedSet]));
+    }
+
+    // Ishlatilgan raqamlarni tozalash (admin uchun)
+    function clearUsedNumbers() {
+      localStorage.removeItem('usedWinnerNumbers');
+      usedNumbers.clear();
+      console.log('Ishlatilgan raqamlar tozalandi');
+    }
+
+    let usedNumbers = loadUsedNumbers();
 
     function formatPhone(phone){
       if(!phone) return "00 000 00 00";
@@ -168,12 +211,30 @@
 
     function getUniquePhone(){
       if(phoneNumbers.length===0) return null;
-      if(usedNumbers.size===phoneNumbers.length) return null;
+      
+      // Barcha raqamlar ishlatilgan bo'lsa
+      if(usedNumbers.size >= phoneNumbers.length) {
+        console.log('Barcha raqamlar ishlatilgan!');
+        return null;
+      }
+      
       let phone;
+      let attempts = 0;
+      const maxAttempts = phoneNumbers.length * 2;
+      
       do{
-        phone=phoneNumbers[Math.floor(Math.random()*phoneNumbers.length)];
+        phone = phoneNumbers[Math.floor(Math.random() * phoneNumbers.length)];
+        attempts++;
+        if(attempts > maxAttempts) {
+          console.log('Maksimal urinishlar soni oshdi');
+          return null;
+        }
       } while(usedNumbers.has(phone));
+      
+      // Raqamni ishlatilganlar ro'yxatiga qo'shish va saqlash
       usedNumbers.add(phone);
+      saveUsedNumbers(usedNumbers);
+      
       return phone;
     }
 
@@ -182,20 +243,55 @@
         const res=await fetch('/api/admin/api/random-phone/');
         if(res.ok){
           const data=await res.json();
-          if(data.phone){
+          if(data.phone && !usedNumbers.has(data.phone)){
+            // Raqamni ishlatilganlar ro'yxatiga qo'shish va saqlash
+            usedNumbers.add(data.phone);
+            saveUsedNumbers(usedNumbers);
             animatePhone(formatPhone(data.phone),true);
             return;
           }
         }
       }catch(e){}
+      
       const fb=getUniquePhone();
       if(fb) animatePhone(formatPhone(fb),true);
     }
 
-    document.getElementById("topLogo").addEventListener("click",startRandomAnimation);
-    document.getElementById("bottomLogo").addEventListener("click",startRandomAnimation);
-    document.body.addEventListener("click", startRandomAnimation);
-    document.addEventListener("DOMContentLoaded",()=>{animatePhone("00 000 00 00",false);});
+    // Keyboard shortcuts - Ctrl + Shift + C ishlatilgan raqamlarni tozalash uchun
+    document.addEventListener('keydown', function(e) {
+      if(e.ctrlKey && e.shiftKey && e.key === 'C') {
+        e.preventDefault();
+        if(confirm('Ishlatilgan raqamlar ro\'yxatini tozalamoqchimisiz?')) {
+          clearUsedNumbers();
+          location.reload();
+        }
+      }
+    });
+
+    // Background bosilganda random ishga tushsin
+    document.body.addEventListener("click", function(e) {
+      // Agar refresh tugmasi bosilgan bo'lsa, random ishga tushmasin
+      if(e.target.id === 'refreshBtn') return;
+      startRandomAnimation();
+    });
+
+    // Refresh tugmasi uchun
+    document.getElementById("refreshBtn").addEventListener("click", function(e) {
+      e.stopPropagation(); // Body click ni to'xtatish
+      if(confirm('Ishlatilgan raqamlar ro\'yxatini tozalamoqchimisiz?')) {
+        clearUsedNumbers();
+        animatePhone("00 000 00 00", false);
+      }
+    });
+
+    document.addEventListener("DOMContentLoaded",()=>{
+      animatePhone("00 000 00 00",false);
+      console.log(`Jami raqamlar: ${phoneNumbers.length}, Ishlatilgan: ${usedNumbers.size}`);
+    });
+
+    // Global funksiyalar (console orqali foydalanish uchun)
+    window.clearUsedNumbers = clearUsedNumbers;
+    window.showUsedNumbers = () => console.log('Ishlatilgan raqamlar:', [...usedNumbers]);
   </script>
 </body>
 </html>
