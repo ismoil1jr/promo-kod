@@ -132,12 +132,17 @@ class PromoAdminSite(admin.AdminSite):
             path('promo-codes/export/', self.admin_view(self.export_codes_view), name='export_codes'),
             path('bulk-upload/', self.admin_view(self.bulk_upload_view), name='bulk_upload'),
             path('random-winner/', self.admin_view(self.random_winner_view), name='random_winner'),
+            path('random-statistics/', self.admin_view(self.random_statistics_view), name='random_statistics'),
             path('sms-logs/', self.admin_view(self.sms_logs_view), name='sms_logs'),
             path('settings/', self.admin_view(self.settings_view), name='settings'),
             path('api/export-statistics/', self.admin_view(self.api_export_statistics), name='api_export_statistics'),
             path('api/generate-report/', self.admin_view(self.api_generate_report), name='api_generate_report'),
-            path('random-winner/', self.admin_view(self.random_winner_view), name='random_winner'),
-            path('api/random-phone/', self.admin_view(self.random_phone_api), name='random_phone_api'),
+            path('random-phone/', self.admin_view(self.random_phone_api), name='random_phone_api'),
+            path('api/save-winner/', self.admin_view(self.save_winner_api), name='save_winner_api'),
+            path('api/random-phone/', self.admin_view(self.random_phone_api), name='api_random_phone'),
+            path('api/download-winners/', self.admin_view(self.api_download_winners), name='api_download_winners'),
+            path('api/weekly-winners/', self.admin_view(self.api_weekly_winners), name='api_weekly_winners'),
+            path('api/winners/', self.admin_view(self.api_winners_list), name='api_winners_list'),
 
         ]
         return custom_urls + urls
@@ -682,23 +687,54 @@ class PromoAdminSite(admin.AdminSite):
         return render(request, 'admin/bulk_upload.html', {'title': 'Ommaviy yuklash'})
     
     def random_winner_view(self, request):
-        # Bazadan eng ko'p tog'ri javob yuborgan foydalanuvchining telefon raqamini olish
-        top_senders = SMSAttempt.objects.filter(is_successful=True).values('phone_number').annotate(
-            correct_count=Count('id')
-        ).order_by('-correct_count')[:1]  # Faqat eng birinchi (eng ko'p tog'ri)
+        # Barcha muvaffaqiyatli SMS urinishlarini olish
+        attempts = SMSAttempt.objects.filter(is_successful=True).exclude(phone_number='')
 
-        if top_senders:
-            top_phone = top_senders[0]['phone_number']
-            max_phones = [top_phone]
-        else:
-            max_phones = []
+        max_phones = []
+        if attempts.exists():
+            # Telefon raqamlarini to'plash
+            phone_counts = {}
+            for attempt in attempts:
+                phone = attempt.phone_number
+                if phone not in phone_counts:
+                    phone_counts[phone] = 0
+                phone_counts[phone] += 1
+
+            # Eng ko'p urinish qilgan raqamlarni olish
+            sorted_phones = sorted(phone_counts.items(), key=lambda x: x[1], reverse=True)
+            max_phones = [phone for phone, count in sorted_phones[:50]]  # Top 50
 
         context = {
-            'title': 'Eng ko\'p tog\'ri javob bergan g\'olib tanlash',
-            'max_phones': json.dumps(max_phones),
+            'title': 'Tasodifiy g\'olib tanlash',
+            'max_phones': json.dumps(max_phones),  # JSON format
         }
 
         return render(request, 'admin/random_winner.html', context)
+
+    def random_statistics_view(self, request):
+        # Barcha muvaffaqiyatli SMS urinishlarini olish
+        attempts = SMSAttempt.objects.filter(is_successful=True).exclude(phone_number='')
+
+        max_phones = []
+        if attempts.exists():
+            # Telefon raqamlarini to'plash
+            phone_counts = {}
+            for attempt in attempts:
+                phone = attempt.phone_number
+                if phone not in phone_counts:
+                    phone_counts[phone] = 0
+                phone_counts[phone] += 1
+
+            # Eng ko'p urinish qilgan raqamlarni olish
+            sorted_phones = sorted(phone_counts.items(), key=lambda x: x[1], reverse=True)
+            max_phones = [phone for phone, count in sorted_phones[:100]]  # Top 100
+
+        context = {
+            'title': 'Random Statistics - G\'oliblar Tizimi',
+            'max_phones': json.dumps(max_phones),
+        }
+
+        return render(request, 'admin/random_statistics.html', context)
 
     def random_phone_api(self, request):
         # API for getting random phone from top users
@@ -712,6 +748,109 @@ class PromoAdminSite(admin.AdminSite):
             return JsonResponse({'phone': random_phone})
         else:
             return JsonResponse({'phone': None})
+
+    def save_winner_api(self, request):
+        """Save winner to winner.txt file"""
+        if request.method == 'POST':
+            try:
+                import os
+                data = json.loads(request.body)
+                phone = data.get('phone')
+                date = data.get('date')
+                time = data.get('time')
+
+                if phone and date and time:
+                    winner_line = f"{phone},{date},{time}\n"
+                    file_path = os.path.join(settings.BASE_DIR, 'winner.txt')
+
+                    with open(file_path, 'a', encoding='utf-8') as f:
+                        f.write(winner_line)
+
+                    return JsonResponse({'success': True})
+                else:
+                    return JsonResponse({'success': False, 'error': 'Ma\'lumotlar to\'liq emas'})
+            except Exception as e:
+                logger.error(f"Save winner error: {str(e)}")
+                return JsonResponse({'success': False, 'error': str(e)})
+        return JsonResponse({'success': False, 'error': 'Faqat POST ruxsat etiladi'})
+
+    def api_download_winners(self, request):
+        """Download winners.txt file"""
+        try:
+            import os
+            from django.conf import settings
+            file_path = os.path.join(settings.BASE_DIR, 'winner.txt')
+
+            # Agar fayl mavjud bo'lmasa, yaratish
+            if not os.path.exists(file_path):
+                # Barcha g'oliblar ma'lumotlarini olish
+                winners = Winner.objects.all().order_by('-selected_at')
+                content = "G'oliblar Ro'yxati\n"
+                content += "=" * 50 + "\n\n"
+
+                for winner in winners:
+                    content += f"Sana: {winner.selected_at.strftime('%Y-%m-%d')}\n"
+                    content += f"Vaqt: {winner.selected_at.strftime('%H:%M:%S')}\n"
+                    content += f"Telefon: {winner.phone_number}\n"
+                    content += f"Promo Kod: {winner.promo_code.code if winner.promo_code else 'Noma\'lum'}\n"
+                    content += f"Sovrin: {winner.prize_description or 'Noma\'lum'}\n"
+                    content += "-" * 30 + "\n"
+
+                # Faylni yaratish
+                with open(file_path, 'w', encoding='utf-8') as f:
+                    f.write(content)
+
+            # Faylni o'qish va yuklab berish
+            with open(file_path, 'r', encoding='utf-8') as f:
+                content = f.read()
+
+            response = HttpResponse(content, content_type='text/plain; charset=utf-8')
+            response['Content-Disposition'] = 'attachment; filename="winners.txt"'
+            return response
+
+        except Exception as e:
+            logger.error(f"Winners download error: {str(e)}")
+            return JsonResponse({'error': f'Fayl yuklab olishda xatolik: {str(e)}'}, status=500)
+
+    def api_weekly_winners(self, request):
+        """Get weekly winners list"""
+        try:
+            # Oxirgi 7 kunlik g'oliblar
+            week_ago = timezone.now() - timedelta(days=7)
+            winners = Winner.objects.filter(selected_at__gte=week_ago).order_by('-selected_at')
+
+            weekly_data = []
+            for winner in winners:
+                weekly_data.append({
+                    'phone': winner.phone_number,
+                    'date': winner.selected_at.strftime('%Y-%m-%d'),
+                    'hour': winner.selected_at.strftime('%H:%M:%S'),
+                    'promo_code': winner.promo_code.code if winner.promo_code else 'Noma\'lum'
+                })
+
+            return JsonResponse({'weekly_winners': weekly_data})
+        except Exception as e:
+            logger.error(f"Weekly winners error: {str(e)}")
+            return JsonResponse({'error': 'Haftalik g\'oliblar olishda xatolik'}, status=500)
+
+    def api_winners_list(self, request):
+        """Get all winners list for statistics"""
+        try:
+            winners = Winner.objects.all().order_by('-selected_at')
+            data = [
+                {
+                    "phone_number": w.phone_number,
+                    "selected_at": w.selected_at.isoformat(),
+                    "prize_description": w.prize_description,
+                    "is_notified": w.is_notified,
+                    "promo_code": getattr(w.promo_code, "code", None) if w.promo_code else None
+                } for w in winners
+            ]
+            return JsonResponse({'winners': data, 'total_winners': len(data)})
+        except Exception as e:
+            logger.error(f"Winners list error: {str(e)}")
+            return JsonResponse({'error': "G'oliblar ro'yxatini olishda xatolik"}, status=500)
+
 
     def sms_logs_view(self, request):
         # Filtr parametrlari

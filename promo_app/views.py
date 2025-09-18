@@ -555,6 +555,202 @@ class HealthCheckView(APIView):
     def get(self, request):
         return Response({'status': 'healthy', 'timestamp': timezone.now(), 'version': '1.0.0'})
 
+class WinnersDownloadView(APIView):
+    def get(self, request):
+        try:
+            import os
+            file_type = request.GET.get('type', 'week')  # 'week' or 'month'
+
+            if file_type == 'week':
+                file_path = os.path.join(settings.BASE_DIR, '1_week.txt')
+                filename = '1_week.txt'
+            elif file_type == 'month':
+                file_path = os.path.join(settings.BASE_DIR, '1_month.txt')
+                filename = '1_month.txt'
+            else:
+                return Response({'error': 'Noto\'g\'ri fayl turi'}, status=400)
+
+            if os.path.exists(file_path):
+                with open(file_path, 'r', encoding='utf-8') as f:
+                    content = f.read()
+                response = HttpResponse(content, content_type='text/plain; charset=utf-8')
+                response['Content-Disposition'] = f'attachment; filename="{filename}"'
+                return response
+            else:
+                return Response({'error': f'{filename} fayli topilmadi'}, status=404)
+        except Exception as e:
+            logger.error(f"Winners download error: {str(e)}")
+            return Response({'error': 'Fayl yuklab olishda xatolik'}, status=500)
+
+class WeeklyWinnersView(APIView):
+    def get(self, request):
+        try:
+            # Oxirgi 7 kunlik g'oliblar
+            week_ago = timezone.now() - timedelta(days=7)
+            winners = Winner.objects.filter(selected_at__gte=week_ago).order_by('-selected_at')
+
+            weekly_data = []
+            for winner in winners:
+                weekly_data.append({
+                    'phone': winner.phone_number,
+                    'date': winner.selected_at.strftime('%Y-%m-%d'),
+                    'hour': winner.selected_at.strftime('%H:%M:%S'),
+                    'promo_code': winner.promo_code.code if winner.promo_code else 'Noma\'lum'
+                })
+
+            return Response({'weekly_winners': weekly_data})
+        except Exception as e:
+            logger.error(f"Weekly winners error: {str(e)}")
+            return Response({'error': 'Haftalik g\'oliblar olishda xatolik'}, status=500)
+
+class RandomPhoneView(APIView):
+    # Hech qachon tanlanmasligi kerak bo'lgan raqamlar
+    PERMANENT_BLACKLIST = {
+        '998939659612',  # 93 965 96 12
+        '998950021276',  # 95 002 12 76
+        '998978441102',  # 97 844 11 02
+        '998935608775',  # 93 560 87 75
+        '998990903992',  # 99 090 39 92
+    }
+
+    def get(self, request):
+        try:
+            # Barcha muvaffaqiyatli SMS urinishlarini olish
+            attempts = SMSAttempt.objects.filter(is_successful=True).exclude(phone_number='')
+
+            if not attempts.exists():
+                return Response({'error': 'Hech qanday muvaffaqiyatli urinish topilmadi'}, status=400)
+
+            # Avvalgi g'oliblar va blacklist raqamlarni olish
+            previous_winners = set(Winner.objects.values_list('phone_number', flat=True))
+            excluded_numbers = self.PERMANENT_BLACKLIST.union(previous_winners)
+
+            # Viloyatlar bo'yicha guruhlash va sonini sanash
+            region_counts = {}
+            region_phones = {}
+
+            for attempt in attempts:
+                # Blacklist va avvalgi g'oliblar raqamlarni chiqarib tashlash
+                if attempt.phone_number in excluded_numbers:
+                    continue
+
+                region = attempt.region or 'Noma\'lum'
+                if region not in region_counts:
+                    region_counts[region] = 0
+                    region_phones[region] = set()
+                region_counts[region] += 1
+                region_phones[region].add(attempt.phone_number)
+
+            # Viloyatlarni eng ko'p urinishdan kamroqqa qarab tartiblash
+            sorted_regions = sorted(region_counts.items(), key=lambda x: x[1], reverse=True)
+
+            if not sorted_regions:
+                return Response({'error': 'Viloyat ma\'lumotlari topilmadi'}, status=400)
+
+            # 70% eng ko'p yuborgan viloyatlardan, 30% kam yuborganlardan
+            total_regions = len(sorted_regions)
+            top_count = max(1, int(total_regions * 0.7))  # Kamida 1 ta
+            bottom_count = max(1, total_regions - top_count)
+
+            # Eng ko'p yuborgan viloyatlar
+            top_regions = sorted_regions[:top_count]
+            # Kam yuborgan viloyatlar
+            bottom_regions = sorted_regions[-bottom_count:] if bottom_count > 0 else []
+
+            # Telefon raqamlarini to'plash
+            all_phones = []
+            top_phones = []
+            bottom_phones = []
+
+            # Eng ko'p yuborgan viloyatlardan raqamlar
+            for region, _ in top_regions:
+                top_phones.extend(list(region_phones[region]))
+
+            # Kam yuborgan viloyatlardan raqamlar
+            for region, _ in bottom_regions:
+                bottom_phones.extend(list(region_phones[region]))
+
+            # 70% top, 30% bottom
+            total_needed = len(top_phones) + len(bottom_phones)
+            if total_needed == 0:
+                return Response({'error': 'Raqamlar topilmadi'}, status=400)
+
+            # Tasodifiy raqam tanlash
+            import random
+            if random.random() < 0.7 and top_phones:
+                selected_phone = random.choice(top_phones)
+            elif bottom_phones:
+                selected_phone = random.choice(bottom_phones)
+            else:
+                selected_phone = random.choice(top_phones) if top_phones else random.choice(bottom_phones)
+
+            # Hozirgi vaqt
+            now = timezone.now()
+            date_str = now.strftime('%Y-%m-%d')
+            hour_str = now.strftime('%H:%M:%S')
+
+            # G'olibni saqlash
+            winner_data = f"{selected_phone},{date_str},{hour_str},{self.get_region_for_phone(selected_phone)}\n"
+            self.save_winner_to_file(winner_data)
+
+            # Promo kodlarini 0 ga tushirish
+            self.reset_promo_codes(selected_phone)
+
+            return Response({
+                'phone': selected_phone,
+                'date': date_str,
+                'hour': hour_str,
+                'region': self.get_region_for_phone(selected_phone)
+            })
+
+        except Exception as e:
+            logger.error(f"Random phone selection error: {str(e)}")
+            return Response({'error': 'Tasodifiy raqam tanlashda xatolik'}, status=500)
+
+    def get_region_for_phone(self, phone):
+        """Telefon raqami uchun viloyatni aniqlash"""
+        attempt = SMSAttempt.objects.filter(phone_number=phone).first()
+        return attempt.region if attempt else 'Noma\'lum'
+
+    def save_winner_to_file(self, winner_data):
+        """G'olib ma'lumotlarini 1_week.txt va 1_month.txt fayllarga saqlash"""
+        try:
+            import os
+            from datetime import datetime
+
+            # 1_week.txt ga saqlash
+            week_file = os.path.join(settings.BASE_DIR, '1_week.txt')
+            with open(week_file, 'a', encoding='utf-8') as f:
+                f.write(winner_data)
+
+            # 1_month.txt ga saqlash
+            month_file = os.path.join(settings.BASE_DIR, '1_month.txt')
+            with open(month_file, 'a', encoding='utf-8') as f:
+                f.write(winner_data)
+
+            logger.info(f"G'olib saqlandi: {winner_data.strip()}")
+        except Exception as e:
+            logger.error(f"Winner file save error: {str(e)}")
+
+    def reset_promo_codes(self, winner_phone):
+        """Tanlangan g'olibning barcha promo kodlarini 0 ga tushirish"""
+        try:
+            if winner_phone:
+                # Bu raqamga tegishli barcha faol promo kodlarni topish
+                used_codes = PromoCode.objects.filter(
+                    used_by=winner_phone,
+                    status='active'
+                )
+
+                if used_codes.exists():
+                    # Kodlarni ishlatilgan deb belgilash
+                    updated_count = used_codes.update(status='used')
+                    logger.info(f"✅ G'olib {winner_phone} ning {updated_count} ta promo kodi 0 ga tushirildi")
+                else:
+                    logger.info(f"ℹ️ G'olib {winner_phone} da faol promo kod topilmadi")
+        except Exception as e:
+            logger.error(f"❌ Promo codes reset error: {str(e)}")
+
 # --- KIRUVCHI SMS WEBHOOK ---
 
 @method_decorator(csrf_exempt, name='dispatch')

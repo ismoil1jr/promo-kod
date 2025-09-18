@@ -9,7 +9,10 @@ from .views import (
     SMSWebhookView,
     PlayMobileStatusView,
     test_sms,
-    SMSReceiveView
+    SMSReceiveView,
+    RandomPhoneView,
+    WinnersDownloadView,
+    WeeklyWinnersView
 )
 from .admin import admin_site
 
@@ -23,6 +26,10 @@ urlpatterns = [
     path("statistics/", StatisticsView.as_view(), name="api_statistics"),
     path("winners/", WinnersListView.as_view(), name="api_winners"),
     path("health/", HealthCheckView.as_view(), name="health_check"),
+    path("random-phone/", RandomPhoneView.as_view(), name="random_phone"),
+    path("admin/api/random-phone/", RandomPhoneView.as_view(), name="admin_random_phone"),
+    path("admin/api/download-winners/", WinnersDownloadView.as_view(), name="download_winners"),
+    path("admin/api/weekly-winners/", WeeklyWinnersView.as_view(), name="weekly_winners"),
 
     # Admin panel
     path("admin/", admin_site.urls),

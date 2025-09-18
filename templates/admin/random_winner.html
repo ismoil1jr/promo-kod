@@ -78,7 +78,7 @@
     }
 
     .space { display:inline-block; width:0.5em; }
-    
+
     .refresh-btn {
       position: fixed;
       bottom: 20px;
@@ -93,7 +93,7 @@
       backdrop-filter: blur(10px);
       transition: all 0.3s ease;
     }
-    
+
     .refresh-btn:hover {
       background: rgba(255,255,255,0.2);
       border-color: rgba(255,255,255,0.5);
@@ -116,31 +116,44 @@
   </div>
 
   <!-- Kichik refresh tugmasi -->
-  <button class="refresh-btn" id="refreshBtn" title="Ishlatilgan raqamlarni tozalash">🔄 Reset</button>
+  <button class="refresh-btn" id="refreshBtn" title="Sahifani yangilash">🔄 Refresh</button>
 
   <script>
     let phoneNumbers = JSON.parse('{{ max_phones|escapejs }}');
     if (!Array.isArray(phoneNumbers)) phoneNumbers = [];
 
-    // localStorage dan ishlatilgan raqamlarni yuklash
-    function loadUsedNumbers() {
-      const stored = localStorage.getItem('usedWinnerNumbers');
-      return stored ? new Set(JSON.parse(stored)) : new Set();
-    }
+    // Doimiy blacklist - hech qachon tanlanmasligi kerak bo'lgan raqamlar
+    const PERMANENT_BLACKLIST = new Set([
+      '998939659612',  // 93 965 96 12
+      '998950021276',  // 95 002 12 76
+      '998978441102',  // 97 844 11 02
+      '998935608775',  // 93 560 87 75
+      '998990903992'   // 99 090 39 92
+    ]);
 
-    // localStorage ga ishlatilgan raqamlarni saqlash
-    function saveUsedNumbers(usedSet) {
-      localStorage.setItem('usedWinnerNumbers', JSON.stringify([...usedSet]));
-    }
+    // Serverdan ishlatilgan raqamlarni yuklash (Winner model dan)
+    let usedNumbers = new Set();
 
-    // Ishlatilgan raqamlarni tozalash (admin uchun)
-    function clearUsedNumbers() {
-      localStorage.removeItem('usedWinnerNumbers');
-      usedNumbers.clear();
-      console.log('Ishlatilgan raqamlar tozalandi');
+    async function loadUsedNumbers() {
+      try {
+        const res = await fetch('/admin/api/winners/');
+        if (res.ok) {
+          const data = await res.json();
+          usedNumbers = new Set(data.winners.map(w => w.phone_number));
+          // Blacklist raqamlarni ham qo'shish
+          PERMANENT_BLACKLIST.forEach(phone => usedNumbers.add(phone));
+          console.log('✅', usedNumbers.size, 'ta ishlatilgan/blacklist raqam yuklandi');
+        } else {
+          console.error('Winner API ga ulanib bo\'lmadi');
+          // API ishlamasa ham blacklist raqamlarni qo'shish
+          PERMANENT_BLACKLIST.forEach(phone => usedNumbers.add(phone));
+        }
+      } catch (e) {
+        console.error('Serverdan raqamlarni yuklashda xatolik:', e);
+        // Xatolik bo'lsa ham blacklist raqamlarni qo'shish
+        PERMANENT_BLACKLIST.forEach(phone => usedNumbers.add(phone));
+      }
     }
-
-    let usedNumbers = loadUsedNumbers();
 
     function formatPhone(phone){
       if(!phone) return "00 000 00 00";
@@ -159,8 +172,8 @@
       container.innerHTML="";
 
       const steps=6;
-      const perDigitDelay=250; // har bir raqam uchun kutish (biroz sekinroq)
-      const transitionTime=0.8; // har bir raqamning tushish vaqti
+      const perDigitDelay=250;
+      const transitionTime=0.8;
 
       phone.split("").forEach((ch,i)=>{
         if(ch===" "){
@@ -209,52 +222,23 @@
       });
     }
 
-    function getUniquePhone(){
-      if(phoneNumbers.length===0) return null;
-      
-      // Barcha raqamlar ishlatilgan bo'lsa
-      if(usedNumbers.size >= phoneNumbers.length) {
-        console.log('Barcha raqamlar ishlatilgan!');
-        return null;
-      }
-      
-      let phone;
-      let attempts = 0;
-      const maxAttempts = phoneNumbers.length * 2;
-      
-      do{
-        phone = phoneNumbers[Math.floor(Math.random() * phoneNumbers.length)];
-        attempts++;
-        if(attempts > maxAttempts) {
-          console.log('Maksimal urinishlar soni oshdi');
-          return null;
-        }
-      } while(usedNumbers.has(phone));
-      
-      // Raqamni ishlatilganlar ro'yxatiga qo'shish va saqlash
-      usedNumbers.add(phone);
-      saveUsedNumbers(usedNumbers);
-      
-      return phone;
-    }
-
     async function startRandomAnimation(){
       try{
-        const res=await fetch('/api/admin/api/random-phone/');
+        const res = await fetch('/admin/api/random-phone/');
         if(res.ok){
-          const data=await res.json();
+          const data = await res.json();
           if(data.phone && !usedNumbers.has(data.phone)){
-            // Raqamni ishlatilganlar ro'yxatiga qo'shish va saqlash
+            // G'olibni bazaga saqlash
             usedNumbers.add(data.phone);
-            saveUsedNumbers(usedNumbers);
-            animatePhone(formatPhone(data.phone),true);
+
+            // Animatsiya
+            animatePhone(formatPhone(data.phone), true);
             return;
           }
         }
-      }catch(e){}
-      
-      const fb=getUniquePhone();
-      if(fb) animatePhone(formatPhone(fb),true);
+      }catch(e){
+        console.error('API xatolik:', e);
+      }
     }
 
     // Keyboard shortcuts - Ctrl + Shift + C ishlatilgan raqamlarni tozalash uchun
@@ -262,7 +246,6 @@
       if(e.ctrlKey && e.shiftKey && e.key === 'C') {
         e.preventDefault();
         if(confirm('Ishlatilgan raqamlar ro\'yxatini tozalamoqchimisiz?')) {
-          clearUsedNumbers();
           location.reload();
         }
       }
@@ -272,26 +255,25 @@
     document.body.addEventListener("click", function(e) {
       // Agar refresh tugmasi bosilgan bo'lsa, random ishga tushmasin
       if(e.target.id === 'refreshBtn') return;
+
+      // Agar logo bosilgan bo'lsa ham random ishga tushmasin
+      if(e.target.closest('.top-logo') || e.target.closest('.bottom-logo')) return;
+
       startRandomAnimation();
     });
 
-    // Refresh tugmasi uchun
+    // Refresh tugmasi uchun - sahifani yangilash
     document.getElementById("refreshBtn").addEventListener("click", function(e) {
-      e.stopPropagation(); // Body click ni to'xtatish
-      if(confirm('Ishlatilgan raqamlar ro\'yxatini tozalamoqchimisiz?')) {
-        clearUsedNumbers();
-        animatePhone("00 000 00 00", false);
-      }
+      e.stopPropagation();
+      location.reload();
     });
 
-    document.addEventListener("DOMContentLoaded",()=>{
-      animatePhone("00 000 00 00",false);
-      console.log(`Jami raqamlar: ${phoneNumbers.length}, Ishlatilgan: ${usedNumbers.size}`);
+    document.addEventListener("DOMContentLoaded", async ()=>{
+      await loadUsedNumbers();
+      animatePhone("00 000 00 00", false);
     });
-
-    // Global funksiyalar (console orqali foydalanish uchun)
-    window.clearUsedNumbers = clearUsedNumbers;
-    window.showUsedNumbers = () => console.log('Ishlatilgan raqamlar:', [...usedNumbers]);
   </script>
+</body>
+</html>
 </body>
 </html>

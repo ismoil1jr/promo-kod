@@ -1,0 +1,1185 @@
+{% extends "admin/base_site.html" %}
+{% block title %}Random Statistics - G'oliblar Tizimi{% endblock %}
+
+{% block content %}
+<style>
+/* 🌟 Modern Random Statistics Design */
+.stats-hero {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  padding: 3rem 2rem;
+  border-radius: 20px;
+  margin-bottom: 2rem;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.stats-hero::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+  animation: pulse 4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); opacity: 0.5; }
+  50% { transform: scale(1.1); opacity: 0.8; }
+}
+
+.stats-hero h1 {
+  font-size: 3rem;
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+  position: relative;
+  z-index: 2;
+}
+
+.stats-hero p {
+  font-size: 1.2rem;
+  opacity: 0.9;
+  position: relative;
+  z-index: 2;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 2rem;
+  margin-bottom: 2rem;
+}
+
+.stats-card {
+  background: white;
+  border-radius: 16px;
+  padding: 2rem;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+  border: 1px solid rgba(255,255,255,0.8);
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.stats-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #667eea, #764ba2);
+}
+
+.stats-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+}
+
+.stats-card.weekly { border-left: 4px solid #4CAF50; }
+.stats-card.monthly { border-left: 4px solid #2196F3; }
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+}
+
+.card-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #333;
+  margin: 0;
+}
+
+.card-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+}
+
+.weekly .card-icon { background: linear-gradient(135deg, #4CAF50, #66BB6A); color: white; }
+.monthly .card-icon { background: linear-gradient(135deg, #2196F3, #42A5F5); color: white; }
+
+.winners-display {
+  max-height: 250px;
+  overflow-y: auto;
+  margin-bottom: 1rem;
+}
+
+.winner-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.5rem;
+  background: #f8f9fa;
+  border-radius: 8px;
+  border-left: 3px solid #667eea;
+  transition: all 0.2s ease;
+}
+
+.winner-item:hover {
+  background: #e9ecef;
+  transform: translateX(5px);
+}
+
+.winner-phone {
+  font-weight: 600;
+  color: #333;
+  font-size: 1.1rem;
+}
+
+.winner-time {
+  color: #666;
+  font-size: 0.9rem;
+}
+
+.no-winners {
+  text-align: center;
+  color: #999;
+  font-style: italic;
+  padding: 2rem;
+}
+
+.card-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.btn-modern {
+  padding: 0.75rem 1.5rem;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-decoration: none;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  color: white;
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+}
+
+.btn-success {
+  background: linear-gradient(135deg, #4CAF50, #66BB6A);
+  color: white;
+}
+
+.btn-success:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(76, 175, 80, 0.4);
+}
+
+.btn-danger {
+  background: linear-gradient(135deg, #f44336, #e57373);
+  color: white;
+}
+
+.btn-danger:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(244, 67, 54, 0.4);
+}
+
+.btn-outline {
+  background: transparent;
+  border: 2px solid #667eea;
+  color: #667eea;
+}
+
+.btn-outline:hover {
+  background: #667eea;
+  color: white;
+}
+
+.download-section {
+  margin-top: 2rem;
+  text-align: center;
+}
+
+.download-section h3 {
+  color: #333;
+  margin-bottom: 1rem;
+  font-size: 1.5rem;
+}
+
+.download-buttons {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* Random Section */
+.random-section {
+  background: white;
+  border-radius: 20px;
+  padding: 3rem 2rem;
+  margin-bottom: 2rem;
+  box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+  text-align: center;
+  position: relative;
+}
+
+.random-display {
+  margin: 2rem 0;
+}
+
+.phone-display {
+  font-size: 4rem;
+  font-weight: 800;
+  letter-spacing: 8px;
+  color: #333;
+  margin: 2rem 0;
+  text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+}
+
+.random-btn-main {
+  background: linear-gradient(135deg, #FF6B6B, #4ECDC4);
+  color: white;
+  border: none;
+  padding: 1.5rem 3rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+  border-radius: 50px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 8px 25px rgba(255, 107, 107, 0.3);
+  margin: 1rem;
+}
+
+.random-btn-main:hover {
+  transform: translateY(-3px) scale(1.05);
+  box-shadow: 0 15px 35px rgba(255, 107, 107, 0.4);
+}
+
+.random-btn-main:active {
+  transform: translateY(-1px);
+}
+
+/* Daily Log Section */
+.daily-log-section {
+  background: white;
+  border-radius: 16px;
+  padding: 2rem;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+  overflow-x: auto;
+}
+
+.log-title {
+  font-size: 1.8rem;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.log-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+}
+
+.log-header {
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  color: white;
+}
+
+.log-header th {
+  padding: 1rem;
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.log-row {
+  border-bottom: 1px solid #f0f0f0;
+  transition: all 0.2s ease;
+}
+
+.log-row:hover {
+  background: #f8f9ff;
+  transform: scale(1.01);
+}
+
+.log-row:last-child {
+  border-bottom: none;
+}
+
+.log-row td {
+  padding: 1rem;
+  font-size: 0.9rem;
+  color: #555;
+}
+
+.log-row .phone-cell {
+  font-weight: 600;
+  color: #333;
+  font-family: 'Courier New', monospace;
+}
+
+.log-row .status-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.status-badge {
+  padding: 0.25rem 0.75rem;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.status-active {
+  background: #d4edda;
+  color: #155724;
+}
+
+.status-inactive {
+  background: #f8d7da;
+  color: #721c24;
+}
+
+/* Animations */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.stats-card, .random-section, .daily-log-section {
+  animation: fadeInUp 0.6s ease-out;
+}
+
+.stats-card:nth-child(1) { animation-delay: 0.1s; }
+.stats-card:nth-child(2) { animation-delay: 0.2s; }
+.random-section { animation-delay: 0.3s; }
+.daily-log-section { animation-delay: 0.4s; }
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .stats-hero h1 {
+    font-size: 2rem;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .card-actions {
+    flex-direction: column;
+  }
+
+  .btn-modern {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .phone-display {
+    font-size: 2.5rem;
+    letter-spacing: 4px;
+  }
+
+  .random-btn-main {
+    padding: 1rem 2rem;
+    font-size: 1.2rem;
+  }
+
+  .log-table {
+    font-size: 0.8rem;
+  }
+
+  .log-header th,
+  .log-row td {
+    padding: 0.5rem;
+  }
+}
+
+/* Loading Animation */
+.loading {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 3px solid rgba(255,255,255,0.3);
+  border-radius: 50%;
+  border-top-color: white;
+  animation: spin 1s ease-in-out infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Statistics Overview */
+.stats-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 2rem;
+  margin-bottom: 3rem;
+}
+
+.overview-card {
+  background: white;
+  border-radius: 16px;
+  padding: 2rem;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+  border: 1px solid rgba(255,255,255,0.8);
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  transition: all 0.3s ease;
+}
+
+.overview-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+}
+
+.overview-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.8rem;
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  color: white;
+}
+
+.overview-content h3 {
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: #333;
+  margin: 0 0 0.5rem 0;
+}
+
+.overview-content p {
+  color: #666;
+  font-size: 0.9rem;
+  margin: 0;
+  font-weight: 500;
+}
+
+/* Charts Section */
+.charts-section {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  gap: 2rem;
+  margin-bottom: 3rem;
+}
+
+.chart-container {
+  background: white;
+  border-radius: 16px;
+  padding: 2rem;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+  border: 1px solid rgba(255,255,255,0.8);
+}
+
+.chart-container h3 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 1.5rem;
+  text-align: center;
+}
+
+.chart-wrapper {
+  position: relative;
+  height: 300px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Recent Winners Table */
+.recent-winners-section {
+  background: white;
+  border-radius: 16px;
+  padding: 2rem;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+  border: 1px solid rgba(255,255,255,0.8);
+}
+
+.recent-winners-section h3 {
+  font-size: 1.8rem;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 1.5rem;
+  text-align: center;
+}
+
+.winners-table-container {
+  overflow-x: auto;
+}
+
+.winners-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+}
+
+.winners-table thead {
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  color: white;
+}
+
+.winners-table th {
+  padding: 1rem;
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.winners-table tbody tr {
+  border-bottom: 1px solid #f0f0f0;
+  transition: all 0.2s ease;
+}
+
+.winners-table tbody tr:hover {
+  background: #f8f9ff;
+  transform: scale(1.01);
+}
+
+.winners-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.winners-table td {
+  padding: 1rem;
+  font-size: 0.9rem;
+  color: #555;
+}
+
+.winners-table .phone-cell {
+  font-weight: 600;
+  color: #333;
+  font-family: 'Courier New', monospace;
+}
+
+.winners-table .status-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.status-badge {
+  padding: 0.25rem 0.75rem;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.status-active {
+  background: #d4edda;
+  color: #155724;
+}
+
+.status-inactive {
+  background: #f8d7da;
+  color: #721c24;
+}
+
+/* Responsive Design Updates */
+@media (max-width: 768px) {
+  .stats-overview {
+    grid-template-columns: 1fr;
+  }
+
+  .charts-section {
+    grid-template-columns: 1fr;
+  }
+
+  .overview-card {
+    flex-direction: column;
+    text-align: center;
+    gap: 1rem;
+  }
+
+  .overview-content h3 {
+    font-size: 2rem;
+  }
+
+  .chart-wrapper {
+    height: 250px;
+  }
+}
+</style>
+<!-- Hero Section -->
+<div class="stats-hero">
+  <h1>📊 Random Statistics Dashboard</h1>
+  <p>G'oliblar statistikasini monitoring qilish va tahlil qilish</p>
+</div>
+
+<!-- Statistics Overview -->
+<div class="stats-overview">
+  <div class="overview-card">
+    <div class="overview-icon">📅</div>
+    <div class="overview-content">
+      <h3 id="weeklyCount">0</h3>
+      <p>Bu hafta g'oliblar</p>
+    </div>
+  </div>
+  <div class="overview-card">
+    <div class="overview-icon">📊</div>
+    <div class="overview-content">
+      <h3 id="monthlyCount">0</h3>
+      <p>Bu oy g'oliblar</p>
+    </div>
+  </div>
+  <div class="overview-card">
+    <div class="overview-icon">🎯</div>
+    <div class="overview-content">
+      <h3 id="totalWinners">0</h3>
+      <p>Jami g'oliblar</p>
+    </div>
+  </div>
+  <div class="overview-card">
+    <div class="overview-icon">📈</div>
+    <div class="overview-content">
+      <h3 id="avgPerDay">0</h3>
+      <p>Kunlik o'rtacha</p>
+    </div>
+  </div>
+  <div class="overview-card">
+    <div class="overview-icon">📅</div>
+    <div class="overview-content">
+      <h3 id="todayCount">0</h3>
+      <p>Bugun g'oliblar</p>
+    </div>
+  </div>
+</div>
+
+<!-- Download Section -->
+<div class="download-section">
+  <h3>G'oliblar Ro'yxatini Yuklab Olish</h3>
+  <div class="download-buttons">
+    <a href="/admin/api/download-winners/" class="btn-modern btn-success" id="downloadBtn">
+      📥 G'oliblar Ro'yxatini Yuklab Olish
+    </a>
+  </div>
+</div>
+
+<!-- Charts Section -->
+<div class="charts-section">
+  <div class="chart-container">
+    <h3>📅 Haftalik Statistika</h3>
+    <div class="chart-wrapper">
+      <canvas id="weeklyChart" width="400" height="200"></canvas>
+    </div>
+  </div>
+
+  <div class="chart-container">
+    <h3>📊 Oylik Statistika</h3>
+    <div class="chart-wrapper">
+      <canvas id="monthlyChart" width="400" height="200"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Winners Table -->
+<div class="recent-winners-section">
+  <h3>🕒 Oxirgi G'oliblar</h3>
+  <div class="winners-table-container">
+    <table class="winners-table">
+      <thead>
+        <tr>
+          <th>Sana</th>
+          <th>Vaqt</th>
+          <th>Telefon Raqam</th>
+          <th>Holat</th>
+        </tr>
+      </thead>
+      <tbody id="recentWinnersTable">
+        <tr>
+          <td colspan="4" style="text-align: center; padding: 2rem; color: #999;">
+            Hali g'oliblar yo'q
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Daily Log Section -->
+<div class="daily-log-section">
+  <h2 class="log-title">
+    📋 Kunlik Log
+    <span style="font-size: 0.8rem; opacity: 0.7; margin-left: auto;">
+      Real vaqtda yangilanadi
+    </span>
+  </h2>
+
+  <div class="log-table-container">
+    <table class="log-table">
+      <thead class="log-header">
+        <tr>
+          <th>Sana</th>
+          <th>Telefon Raqam</th>
+          <th>Vaqt</th>
+          <th>Holat</th>
+        </tr>
+      </thead>
+      <tbody id="dailyLog">
+        <tr>
+          <td colspan="4" style="text-align: center; padding: 2rem; color: #999;">
+            Bugun hali g'oliblar yo'q
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Success Notification -->
+<div id="successNotification" style="display: none; position: fixed; top: 20px; right: 20px; background: #4CAF50; color: white; padding: 1rem 1.5rem; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 1000;">
+  ✅ G'olib muvaffaqiyatli tanlandi!
+</div>
+
+  <!-- Chart.js Library -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script>
+    // Statistics data
+    let weeklyWinners = [];
+    let monthlyWinners = [];
+    let dailyLog = [];
+    let allWinners = [];
+    let weeklyChart = null;
+    let monthlyChart = null;
+
+    // Load data from Winner model via API
+    async function loadStatisticsData() {
+      try {
+        console.log('Loading Winner statistics data...');
+
+        // Load all winners from Winner model
+        const winnersRes = await fetch('/admin/api/winners/');
+        if (winnersRes.ok) {
+          const winnersData = await winnersRes.json();
+          allWinners = winnersData.winners || [];
+
+          console.log('All winners loaded:', allWinners.length);
+
+          // Categorize winners by time periods
+          const now = new Date();
+          const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+          const oneMonthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+          const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+          weeklyWinners = allWinners.filter(winner => {
+            const winnerDate = new Date(winner.selected_at);
+            return winnerDate >= oneWeekAgo;
+          });
+
+          monthlyWinners = allWinners.filter(winner => {
+            const winnerDate = new Date(winner.selected_at);
+            return winnerDate >= oneMonthAgo;
+          });
+
+          // Daily log for today
+          dailyLog = allWinners.filter(winner => {
+            const winnerDate = new Date(winner.selected_at);
+            const winnerDay = new Date(winnerDate.getFullYear(), winnerDate.getMonth(), winnerDate.getDate());
+            return winnerDay.getTime() === today.getTime();
+          });
+
+          console.log('Categorized data:', {
+            all: allWinners.length,
+            weekly: weeklyWinners.length,
+            monthly: monthlyWinners.length,
+            daily: dailyLog.length
+          });
+
+          updateAllDisplays();
+        } else {
+          console.error('Winner API response not OK:', winnersRes.status);
+          // Fallback to old API if Winner API fails
+          loadFallbackData();
+        }
+      } catch (error) {
+        console.error('Winner statistika ma\'lumotlarini yuklashda xatolik:', error);
+        loadFallbackData();
+      }
+    }
+
+    // Fallback data loader
+    async function loadFallbackData() {
+      try {
+        const winnersRes = await fetch('/admin/api/weekly-winners/');
+        if (winnersRes.ok) {
+          const winnersData = await winnersRes.json();
+          allWinners = winnersData.weekly_winners || [];
+          weeklyWinners = allWinners;
+          monthlyWinners = allWinners;
+          dailyLog = allWinners.slice(0, 10); // Just show first 10
+          updateAllDisplays();
+        }
+      } catch (error) {
+        console.error('Fallback data loading failed:', error);
+      }
+    }
+
+    // Update statistics overview
+    function updateStatistics() {
+      // Weekly count (already filtered in loadStatisticsData)
+      const weeklyCount = weeklyWinners.length;
+
+      // Monthly count (already filtered in loadStatisticsData)
+      const monthlyCount = monthlyWinners.length;
+
+      // Calculate total unique winners
+      const totalWinners = new Set(allWinners.map(w => w.phone)).size;
+
+      // Calculate average per day for current month
+      const now = new Date();
+      const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      const avgPerDay = monthlyCount > 0 ? (monthlyCount / daysInMonth).toFixed(1) : '0.0';
+
+      // Calculate today's winners
+      const today = new Date();
+      const todayCount = dailyLog.length; // Already filtered in loadStatisticsData
+
+      // Update DOM
+      document.getElementById('weeklyCount').textContent = weeklyCount;
+      document.getElementById('monthlyCount').textContent = monthlyCount;
+      document.getElementById('totalWinners').textContent = totalWinners;
+      document.getElementById('avgPerDay').textContent = avgPerDay;
+
+      // Add today's count display
+      const todayElement = document.getElementById('todayCount');
+      if (todayElement) {
+        todayElement.textContent = todayCount;
+      }
+
+      console.log('Statistics updated:', {
+        weekly: weeklyCount,
+        monthly: monthlyCount,
+        total: totalWinners,
+        today: todayCount,
+        avgPerDay: avgPerDay
+      });
+    }
+
+    // Get week number helper
+    function getWeekNumber(date) {
+      const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+      const dayNum = d.getUTCDay() || 7;
+      d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+      const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+      return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+    }
+
+    // Update charts
+    function updateCharts() {
+      updateWeeklyChart();
+      updateMonthlyChart();
+    }
+
+    function updateWeeklyChart() {
+      const ctx = document.getElementById('weeklyChart').getContext('2d');
+
+      // Get data for current week (last 7 days)
+      const weekData = [];
+      for (let i = 6; i >= 0; i--) {
+        const date = new Date();
+        date.setDate(date.getDate() - i);
+        const dayName = date.toLocaleDateString('uz-UZ', { weekday: 'short' });
+
+        const dayWinners = weeklyWinners.filter(winner => {
+          const winnerDate = new Date(winner.selected_at);
+          return winnerDate.toDateString() === date.toDateString();
+        }).length;
+
+        weekData.push({
+          day: dayName,
+          count: dayWinners
+        });
+      }
+
+      if (weeklyChart) {
+        weeklyChart.destroy();
+      }
+
+      weeklyChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: weekData.map(d => d.day),
+          datasets: [{
+            label: 'G\'oliblar soni',
+            data: weekData.map(d => d.count),
+            borderColor: '#667eea',
+            backgroundColor: 'rgba(102, 126, 234, 0.1)',
+            borderWidth: 3,
+            fill: true,
+            tension: 0.4,
+            pointBackgroundColor: '#667eea',
+            pointBorderColor: '#fff',
+            pointBorderWidth: 2,
+            pointRadius: 6,
+            pointHoverRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              display: false
+            },
+            tooltip: {
+              backgroundColor: 'rgba(0,0,0,0.8)',
+              titleColor: '#fff',
+              bodyColor: '#fff',
+              cornerRadius: 8,
+              displayColors: false
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: {
+                color: 'rgba(0,0,0,0.05)'
+              },
+              ticks: {
+                stepSize: 1
+              }
+            },
+            x: {
+              grid: {
+                display: false
+              }
+            }
+          },
+          animation: {
+            duration: 1000,
+            easing: 'easeInOutQuart'
+          }
+        }
+      });
+    }
+
+    function updateMonthlyChart() {
+      const ctx = document.getElementById('monthlyChart').getContext('2d');
+      const now = new Date();
+      const currentMonth = now.getMonth();
+      const currentYear = now.getFullYear();
+
+      // Get data for current month
+      const monthData = [];
+      const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const date = new Date(currentYear, currentMonth, day);
+        const dayWinners = monthlyWinners.filter(winner => {
+          const winnerDate = new Date(winner.selected_at);
+          return winnerDate.getDate() === day && winnerDate.getMonth() === currentMonth;
+        }).length;
+
+        monthData.push({
+          day: day,
+          count: dayWinners
+        });
+      }
+
+      if (monthlyChart) {
+        monthlyChart.destroy();
+      }
+
+      monthlyChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: monthData.map(d => d.day),
+          datasets: [{
+            label: 'G\'oliblar soni',
+            data: monthData.map(d => d.count),
+            backgroundColor: 'rgba(76, 175, 80, 0.8)',
+            borderColor: '#4CAF50',
+            borderWidth: 1,
+            borderRadius: 4,
+            borderSkipped: false,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              display: false
+            },
+            tooltip: {
+              backgroundColor: 'rgba(0,0,0,0.8)',
+              titleColor: '#fff',
+              bodyColor: '#fff',
+              cornerRadius: 8,
+              displayColors: false
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: {
+                color: 'rgba(0,0,0,0.05)'
+              },
+              ticks: {
+                stepSize: 1
+              }
+            },
+            x: {
+              grid: {
+                display: false
+              },
+              ticks: {
+                maxTicksLimit: 15
+              }
+            }
+          },
+          animation: {
+            duration: 1200,
+            easing: 'easeInOutQuart'
+          }
+        }
+      });
+    }
+
+    function updateRecentWinnersTable() {
+      const tableBody = document.getElementById('recentWinnersTable');
+
+      if (allWinners.length === 0) {
+        tableBody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 2rem; color: #999;">Hali g\'oliblar yo\'q</td></tr>';
+        return;
+      }
+
+      // Sort by selected_at (newest first) and take first 20
+      const recentWinners = allWinners
+        .sort((a, b) => new Date(b.selected_at) - new Date(a.selected_at))
+        .slice(0, 20);
+
+      tableBody.innerHTML = recentWinners.map(winner => {
+        const selectedDate = new Date(winner.selected_at);
+        const dateStr = selectedDate.toLocaleDateString('uz-UZ');
+        const timeStr = selectedDate.toLocaleTimeString('uz-UZ', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        });
+
+        return `
+        <tr>
+          <td>${dateStr}</td>
+          <td>${timeStr}</td>
+          <td class="phone-cell">${formatPhone(winner.phone_number)}</td>
+          <td class="status-cell">
+            <span class="status-badge status-active"></span>
+            ${winner.is_notified ? 'Xabardor qilingan' : 'Faol'}
+          </td>
+        </tr>
+      `}).join('');
+    }
+
+    function updateDailyLog() {
+      const logBody = document.getElementById('dailyLog');
+
+      if (dailyLog.length === 0) {
+        logBody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 2rem; color: #999;">Bugun hali g\'oliblar yo\'q</td></tr>';
+        return;
+      }
+
+      // Sort by time (newest first)
+      const todayWinners = dailyLog
+        .sort((a, b) => new Date(b.selected_at) - new Date(a.selected_at));
+
+      logBody.innerHTML = todayWinners.map(winner => {
+        const selectedDate = new Date(winner.selected_at);
+        const dateStr = selectedDate.toLocaleDateString('uz-UZ');
+        const timeStr = selectedDate.toLocaleTimeString('uz-UZ', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        });
+
+        return `
+        <tr class="log-row">
+          <td>${dateStr}</td>
+          <td class="phone-cell">${formatPhone(winner.phone_number)}</td>
+          <td>${timeStr}</td>
+          <td class="status-cell">
+            <span class="status-badge status-active"></span>
+            ${winner.prize_description || 'Random Winner'}
+          </td>
+        </tr>
+      `}).join('');
+    }
+
+    function formatPhone(phone) {
+      if (!phone) return "00 000 00 00";
+      let digits = phone.replace(/\D/g, '');
+      if (digits.length === 12 && digits.startsWith('998')) digits = digits.slice(3);
+      if (digits.length === 9) {
+        return digits.slice(0, 2) + " " + digits.slice(2, 5) + " " + digits.slice(5, 7) + " " + digits.slice(7);
+      }
+      if (digits.length > 9) digits = digits.slice(-9);
+      else if (digits.length < 9) digits = digits.padStart(9, '0');
+      return digits.slice(0, 2) + " " + digits.slice(2, 5) + " " + digits.slice(5, 7) + " " + digits.slice(7);
+    }
+
+    // Initialize when page loads
+    document.addEventListener('DOMContentLoaded', function() {
+      loadStatisticsData();
+
+      // Auto refresh every 30 seconds
+      setInterval(loadStatisticsData, 30000);
+    });
+
+    // Update all functions when data is loaded
+    function updateAllDisplays() {
+      updateStatistics();
+      updateCharts();
+      updateRecentWinnersTable();
+      updateDailyLog();
+    }
+
+    // Export functions for global access
+    window.refreshStatistics = loadStatisticsData;
+  </script>
+{% endblock %}

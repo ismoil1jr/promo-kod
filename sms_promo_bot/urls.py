@@ -2,9 +2,10 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from promo_app.admin import admin_site  # Custom admin site
 
 urlpatterns = [
-    path('admin/', admin.site.urls),  # Django default admin
+    path('admin/', admin_site.urls),  # Custom admin site
     path('api/', include('promo_app.urls')),  # API va custom admin
 ]
 
