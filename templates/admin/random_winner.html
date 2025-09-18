@@ -122,38 +122,20 @@
     let phoneNumbers = JSON.parse('{{ max_phones|escapejs }}');
     if (!Array.isArray(phoneNumbers)) phoneNumbers = [];
 
-    // Doimiy blacklist - hech qachon tanlanmasligi kerak bo'lgan raqamlar
-    const PERMANENT_BLACKLIST = new Set([
+    // Hech qachon tanlanmasligi kerak bo'lgan raqamlar
+    const PERMANENT_BLACKLIST = [
       '998939659612',  // 93 965 96 12
       '998950021276',  // 95 002 12 76
       '998978441102',  // 97 844 11 02
       '998935608775',  // 93 560 87 75
       '998990903992'   // 99 090 39 92
-    ]);
+    ];
 
-    // Serverdan ishlatilgan raqamlarni yuklash (Winner model dan)
+    // Blacklist raqamlarni olib tashlash
+    phoneNumbers = phoneNumbers.filter(phone => !PERMANENT_BLACKLIST.includes(phone));
+
+    // Ishlatilgan raqamlarni saqlash
     let usedNumbers = new Set();
-
-    async function loadUsedNumbers() {
-      try {
-        const res = await fetch('/admin/api/winners/');
-        if (res.ok) {
-          const data = await res.json();
-          usedNumbers = new Set(data.winners.map(w => w.phone_number));
-          // Blacklist raqamlarni ham qo'shish
-          PERMANENT_BLACKLIST.forEach(phone => usedNumbers.add(phone));
-          console.log('✅', usedNumbers.size, 'ta ishlatilgan/blacklist raqam yuklandi');
-        } else {
-          console.error('Winner API ga ulanib bo\'lmadi');
-          // API ishlamasa ham blacklist raqamlarni qo'shish
-          PERMANENT_BLACKLIST.forEach(phone => usedNumbers.add(phone));
-        }
-      } catch (e) {
-        console.error('Serverdan raqamlarni yuklashda xatolik:', e);
-        // Xatolik bo'lsa ham blacklist raqamlarni qo'shish
-        PERMANENT_BLACKLIST.forEach(phone => usedNumbers.add(phone));
-      }
-    }
 
     function formatPhone(phone){
       if(!phone) return "00 000 00 00";
@@ -222,23 +204,35 @@
       });
     }
 
-    async function startRandomAnimation(){
-      try{
-        const res = await fetch('/admin/api/random-phone/');
-        if(res.ok){
-          const data = await res.json();
-          if(data.phone && !usedNumbers.has(data.phone)){
-            // G'olibni bazaga saqlash
-            usedNumbers.add(data.phone);
-
-            // Animatsiya
-            animatePhone(formatPhone(data.phone), true);
-            return;
-          }
-        }
-      }catch(e){
-        console.error('API xatolik:', e);
+    function startRandomAnimation(){
+      // Agar barcha raqamlar ishlatilgan bo'lsa
+      if(usedNumbers.size >= phoneNumbers.length) {
+        console.log('Barcha mavjud raqamlar ishlatilgan!');
+        return;
       }
+
+      // Tasodifiy raqam tanlash
+      let randomPhone;
+      let attempts = 0;
+      const maxAttempts = phoneNumbers.length;
+
+      do {
+        randomPhone = phoneNumbers[Math.floor(Math.random() * phoneNumbers.length)];
+        attempts++;
+        if(attempts > maxAttempts) {
+          console.log('Maksimal urinishlar soni oshdi');
+          return;
+        }
+      } while(usedNumbers.has(randomPhone));
+
+      // Tanlangan raqamni ishlatilganlar ro'yxatiga qo'shish
+      usedNumbers.add(randomPhone);
+
+      // Animatsiya
+      animatePhone(formatPhone(randomPhone), true);
+
+      console.log('Tanlangan raqam:', randomPhone);
+      console.log('Jami ishlatilgan:', usedNumbers.size, '/', phoneNumbers.length);
     }
 
     // Keyboard shortcuts - Ctrl + Shift + C ishlatilgan raqamlarni tozalash uchun
@@ -246,7 +240,9 @@
       if(e.ctrlKey && e.shiftKey && e.key === 'C') {
         e.preventDefault();
         if(confirm('Ishlatilgan raqamlar ro\'yxatini tozalamoqchimisiz?')) {
-          location.reload();
+          usedNumbers.clear();
+          animatePhone("00 000 00 00", false);
+          console.log('Ishlatilgan raqamlar tozalandi');
         }
       }
     });
@@ -262,15 +258,21 @@
       startRandomAnimation();
     });
 
-    // Refresh tugmasi uchun - sahifani yangilash
+    // Refresh tugmasi uchun - ishlatilgan raqamlarni tozalash
     document.getElementById("refreshBtn").addEventListener("click", function(e) {
       e.stopPropagation();
-      location.reload();
+      if(confirm('Ishlatilgan raqamlar ro\'yxatini tozalamoqchimisiz?')) {
+        usedNumbers.clear();
+        animatePhone("00 000 00 00", false);
+        console.log('Ishlatilgan raqamlar tozalandi');
+      }
     });
 
-    document.addEventListener("DOMContentLoaded", async ()=>{
-      await loadUsedNumbers();
+    document.addEventListener("DOMContentLoaded", ()=>{
       animatePhone("00 000 00 00", false);
+      console.log('Random Winner tayyor! Blacklist raqamlari olib tashlandi.');
+      console.log('Jami raqamlar:', phoneNumbers.length);
+      console.log('Blacklist raqamlari:', PERMANENT_BLACKLIST.length);
     });
   </script>
 </body>
