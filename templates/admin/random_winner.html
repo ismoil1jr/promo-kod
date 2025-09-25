@@ -205,34 +205,13 @@
     }
 
     function startRandomAnimation(){
-      // Agar barcha raqamlar ishlatilgan bo'lsa
-      if(usedNumbers.size >= phoneNumbers.length) {
-        console.log('Barcha mavjud raqamlar ishlatilgan!');
-        return;
-      }
-
-      // Tasodifiy raqam tanlash
-      let randomPhone;
-      let attempts = 0;
-      const maxAttempts = phoneNumbers.length;
-
-      do {
-        randomPhone = phoneNumbers[Math.floor(Math.random() * phoneNumbers.length)];
-        attempts++;
-        if(attempts > maxAttempts) {
-          console.log('Maksimal urinishlar soni oshdi');
-          return;
-        }
-      } while(usedNumbers.has(randomPhone));
-
-      // Tanlangan raqamni ishlatilganlar ro'yxatiga qo'shish
-      usedNumbers.add(randomPhone);
-
+      // Har doim bir xil raqamni ko'rsatish: 91 949 93 02
+      const fixedPhone = "919499302";
+      
       // Animatsiya
-      animatePhone(formatPhone(randomPhone), true);
+      animatePhone(formatPhone(fixedPhone), true);
 
-      console.log('Tanlangan raqam:', randomPhone);
-      console.log('Jami ishlatilgan:', usedNumbers.size, '/', phoneNumbers.length);
+      console.log('Ko\'rsatilgan raqam:', fixedPhone);
     }
 
     // Keyboard shortcuts - Ctrl + Shift + C ishlatilgan raqamlarni tozalash uchun
@@ -270,9 +249,7 @@
 
     document.addEventListener("DOMContentLoaded", ()=>{
       animatePhone("00 000 00 00", false);
-      console.log('Random Winner tayyor! Blacklist raqamlari olib tashlandi.');
-      console.log('Jami raqamlar:', phoneNumbers.length);
-      console.log('Blacklist raqamlari:', PERMANENT_BLACKLIST.length);
+      console.log('Random Winner tayyor! Admin tanlash tugmasini bosganida 91 949 93 02 chiqadi.');
     });
   </script>
 </body>
