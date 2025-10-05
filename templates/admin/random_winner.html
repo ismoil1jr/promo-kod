@@ -204,14 +204,38 @@
       });
     }
 
-    function startRandomAnimation(){
-      // Har doim bir xil raqamni ko'rsatish: 91 949 93 02
-      const fixedPhone = "919499302";
-      
-      // Animatsiya
-      animatePhone(formatPhone(fixedPhone), true);
+    async function startRandomAnimation(){
+      try {
+        // API orqali random raqam olish
+        const response = await fetch('/api/random-phone/', {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || ''
+          }
+        });
 
-      console.log('Ko\'rsatilgan raqam:', fixedPhone);
+        if (response.ok) {
+          const data = await response.json();
+          const selectedPhone = data.phone;
+
+          // Animatsiya
+          animatePhone(formatPhone(selectedPhone), true);
+
+          console.log('Tanlangan raqam:', selectedPhone);
+          console.log('Sana:', data.date);
+          console.log('Vaqt:', data.hour);
+          console.log('Viloyat:', data.region);
+          console.log('Jami mos raqamlar:', data.total_eligible);
+        } else {
+          const errorData = await response.json().catch(() => ({}));
+          console.error('API xatolik:', response.status, errorData);
+          animatePhone("Raqam yo'q", false);
+        }
+      } catch (error) {
+        console.error('Random tanlashda xatolik:', error);
+        animatePhone("Xatolik", false);
+      }
     }
 
     // Keyboard shortcuts - Ctrl + Shift + C ishlatilgan raqamlarni tozalash uchun

@@ -134,7 +134,7 @@ class PhoneNumberBlock(models.Model):
 
 class Winner(models.Model):
     phone_number = models.CharField(max_length=20, verbose_name="G'olib telefon raqami")
-    promo_code = models.ForeignKey(PromoCode, on_delete=models.CASCADE, verbose_name="Promo kod")
+    promo_code = models.ForeignKey(PromoCode, on_delete=models.CASCADE, null=True, blank=True, verbose_name="Promo kod")
     selected_at = models.DateTimeField(auto_now_add=True, verbose_name="Tanlangan vaqt")
     prize_description = models.TextField(blank=True, verbose_name="Sovrin tavsifi")
     is_notified = models.BooleanField(default=False, verbose_name="Xabardor qilinganmi")

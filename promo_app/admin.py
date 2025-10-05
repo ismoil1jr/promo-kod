@@ -11,6 +11,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 from .models import PromoCode, SMSAttempt, PhoneNumberBlock, Winner, SystemSettings
 from .views import admin_dashboard_view
+from django.conf import settings
 import csv
 import json
 import random

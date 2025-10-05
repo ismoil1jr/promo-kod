@@ -615,92 +615,83 @@ class RandomPhoneView(APIView):
 
     def get(self, request):
         try:
-            # Barcha muvaffaqiyatli SMS urinishlarini olish
-            attempts = SMSAttempt.objects.filter(is_successful=True).exclude(phone_number='')
+            # Sana filtri: 2025-09-18 dan boshlab hozirgi kungacha
+            from datetime import date
+            start_date = date(2025, 9, 18)  # 18-sentyabr 2025
 
-            if not attempts.exists():
-                return Response({'error': 'Hech qanday muvaffaqiyatli urinish topilmadi'}, status=400)
+            # FAQLAT TO'G'RI PROMO KOD YUBORGAN RAQAMLARNI OLISH (faqat belgilangan sanalardan)
+            successful_attempts = SMSAttempt.objects.filter(
+                is_successful=True,
+                is_valid=True,
+                created_at__date__gte=start_date  # 2025-09-18 dan boshlab
+            ).exclude(phone_number='')
 
-            # Avvalgi g'oliblar va blacklist raqamlarni olish
+            if not successful_attempts.exists():
+                return Response({'error': 'Hech qanday to\'g\'ri promo kod yuborgan raqam topilmadi'}, status=400)
+
+            # AVVALGI G'OLIBLAR - g'olib bo'lgan raqamlar takrorlanmaydi
+            # lekin agar yana to'g'ri kod yuborsa, yana qatnashishi mumkin
             previous_winners = set(Winner.objects.values_list('phone_number', flat=True))
+
+            # TANLANMASLIK KERAK BO'LGAN RAQAMLAR
             excluded_numbers = self.PERMANENT_BLACKLIST.union(previous_winners)
 
-            # Viloyatlar bo'yicha guruhlash va sonini sanash
-            region_counts = {}
-            region_phones = {}
+            # BARCHA MOS RAQAMLARNI TO'PLASH (takrorlanmasdan)
+            eligible_phones = set()
+            for attempt in successful_attempts:
+                phone = attempt.phone_number
+                if phone not in excluded_numbers:
+                    eligible_phones.add(phone)
 
-            for attempt in attempts:
-                # Blacklist va avvalgi g'oliblar raqamlarni chiqarib tashlash
-                if attempt.phone_number in excluded_numbers:
-                    continue
+            if not eligible_phones:
+                return Response({'error': 'Barcha raqamlar allaqachon g\'olib bo\'lgan yoki bloklangan'}, status=400)
 
-                region = attempt.region or 'Noma\'lum'
-                if region not in region_counts:
-                    region_counts[region] = 0
-                    region_phones[region] = set()
-                region_counts[region] += 1
-                region_phones[region].add(attempt.phone_number)
-
-            # Viloyatlarni eng ko'p urinishdan kamroqqa qarab tartiblash
-            sorted_regions = sorted(region_counts.items(), key=lambda x: x[1], reverse=True)
-
-            if not sorted_regions:
-                return Response({'error': 'Viloyat ma\'lumotlari topilmadi'}, status=400)
-
-            # 70% eng ko'p yuborgan viloyatlardan, 30% kam yuborganlardan
-            total_regions = len(sorted_regions)
-            top_count = max(1, int(total_regions * 0.7))  # Kamida 1 ta
-            bottom_count = max(1, total_regions - top_count)
-
-            # Eng ko'p yuborgan viloyatlar
-            top_regions = sorted_regions[:top_count]
-            # Kam yuborgan viloyatlar
-            bottom_regions = sorted_regions[-bottom_count:] if bottom_count > 0 else []
-
-            # Telefon raqamlarini to'plash
-            all_phones = []
-            top_phones = []
-            bottom_phones = []
-
-            # Eng ko'p yuborgan viloyatlardan raqamlar
-            for region, _ in top_regions:
-                top_phones.extend(list(region_phones[region]))
-
-            # Kam yuborgan viloyatlardan raqamlar
-            for region, _ in bottom_regions:
-                bottom_phones.extend(list(region_phones[region]))
-
-            # 70% top, 30% bottom
-            total_needed = len(top_phones) + len(bottom_phones)
-            if total_needed == 0:
-                return Response({'error': 'Raqamlar topilmadi'}, status=400)
-
-            # Tasodifiy raqam tanlash
+            # TO'G'RI TASODIFIY TANLASH - eng oddiy usul
             import random
-            if random.random() < 0.7 and top_phones:
-                selected_phone = random.choice(top_phones)
-            elif bottom_phones:
-                selected_phone = random.choice(bottom_phones)
-            else:
-                selected_phone = random.choice(top_phones) if top_phones else random.choice(bottom_phones)
+            selected_phone = random.choice(list(eligible_phones))
+
+            # G'OLIBNI SAQLASH - BU ASOSIY!
+            # Tasodifiy g'olib uchun default promo kod yaratish
+            try:
+                default_promo = PromoCode.objects.get(code='RANDOM_WINNER')
+            except PromoCode.DoesNotExist:
+                default_promo = PromoCode.objects.create(
+                    code='RANDOM_WINNER',
+                    status='used',
+                    description='Tasodifiy g\'olib uchun'
+                )
+
+            print(f"DEBUG: Using promo code id={default_promo.id}")
+
+            # Create winner first without promo_code, then set it
+            winner = Winner.objects.create(
+                phone_number=selected_phone,
+                prize_description="Tasodifiy g'olib"
+            )
+
+            # Now set the promo_code
+            winner.promo_code = default_promo
+            winner.save()
+
+            print(f"DEBUG: Winner created and updated successfully")
+
+            # G'OLIBNING BARCHA PROMO KODLARINI 0 GA TUSHIRISH
+            self.reset_promo_codes(selected_phone)
 
             # Hozirgi vaqt
             now = timezone.now()
             date_str = now.strftime('%Y-%m-%d')
             hour_str = now.strftime('%H:%M:%S')
 
-            # G'olibni saqlash
-            winner_data = f"{selected_phone},{date_str},{hour_str},{self.get_region_for_phone(selected_phone)}\n"
-            self.save_winner_to_file(winner_data)
-
-            # Promo kodlarini 0 ga tushirish
-            self.reset_promo_codes(selected_phone)
+            # Faylga yozish
+            self.save_winner_to_file(selected_phone, date_str, hour_str)
 
             return Response({
                 'phone': selected_phone,
                 'date': date_str,
                 'hour': hour_str,
-                'region': self.get_region_for_phone(selected_phone)
+                'region': self.get_region_for_phone(selected_phone),
+                'total_eligible': len(eligible_phones)
             })
 
         except Exception as e:
@@ -712,11 +703,12 @@ class RandomPhoneView(APIView):
         attempt = SMSAttempt.objects.filter(phone_number=phone).first()
         return attempt.region if attempt else 'Noma\'lum'
 
-    def save_winner_to_file(self, winner_data):
-        """G'olib ma'lumotlarini 1_week.txt va 1_month.txt fayllarga saqlash"""
+    def save_winner_to_file(self, phone, date, time):
+        """G'olib ma'lumotlarini faylga saqlash"""
         try:
             import os
-            from datetime import datetime
+            region = self.get_region_for_phone(phone)
+            winner_data = f"{phone},{date},{time},{region}\n"
 
             # 1_week.txt ga saqlash
             week_file = os.path.join(settings.BASE_DIR, '1_week.txt')
