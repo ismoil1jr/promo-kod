@@ -5,7 +5,7 @@ import uuid
 import logging
 import re
 from datetime import timedelta
-
+import random
 import requests
 import xml.etree.ElementTree as ET
 import xmltodict
@@ -615,40 +615,31 @@ class RandomPhoneView(APIView):
 
     def get(self, request):
         try:
-            # Sana filtri: 2025-09-18 dan boshlab hozirgi kungacha
+            # Sana filtri: barcha sanalardan (production uchun)
             from datetime import date
-            start_date = date(2025, 9, 18)  # 18-sentyabr 2025
+            start_date = date(2024, 1, 1)  # 2024-yil boshidan barcha ma'lumotlar
 
-            # FAQLAT TO'G'RI PROMO KOD YUBORGAN RAQAMLARNI OLISH (faqat belgilangan sanalardan)
+            # BARCHA RAQAMLARNI OLISH (production uchun - barcha urinishlarni qabul qilish)
             successful_attempts = SMSAttempt.objects.filter(
-                is_successful=True,
-                is_valid=True,
-                created_at__date__gte=start_date  # 2025-09-18 dan boshlab
-            ).exclude(phone_number='')
+                created_at__date__gte=start_date  # 2024-01-01 dan boshlab
+            ).exclude(phone_number='').exclude(phone_number__isnull=True)
 
             if not successful_attempts.exists():
                 return Response({'error': 'Hech qanday to\'g\'ri promo kod yuborgan raqam topilmadi'}, status=400)
 
-            # AVVALGI G'OLIBLAR - g'olib bo'lgan raqamlar takrorlanmaydi
-            # lekin agar yana to'g'ri kod yuborsa, yana qatnashishi mumkin
-            previous_winners = set(Winner.objects.values_list('phone_number', flat=True))
-
-            # TANLANMASLIK KERAK BO'LGAN RAQAMLAR
-            excluded_numbers = self.PERMANENT_BLACKLIST.union(previous_winners)
-
-            # BARCHA MOS RAQAMLARNI TO'PLASH (takrorlanmasdan)
+            # BAZADAGI BARCHA RAQAMLARDAN SODDA TASODIFIY TANLASH
             eligible_phones = set()
             for attempt in successful_attempts:
                 phone = attempt.phone_number
-                if phone not in excluded_numbers:
+                if phone not in self.PERMANENT_BLACKLIST:  # Faqat bloklanganlarni chiqarib tashlash
                     eligible_phones.add(phone)
 
             if not eligible_phones:
-                return Response({'error': 'Barcha raqamlar allaqachon g\'olib bo\'lgan yoki bloklangan'}, status=400)
+                return Response({'error': 'Bazadan mos raqam topilmadi'}, status=400)
 
-            # TO'G'RI TASODIFIY TANLASH - eng oddiy usul
-            import random
+            # SODDA TASODIFIY TANLASH - bazadagi istalgan raqam
             selected_phone = random.choice(list(eligible_phones))
+            print(f"DEBUG: Bazadan tanlandi: {selected_phone} (jami {len(eligible_phones)} ta raqam)")
 
             # G'OLIBNI SAQLASH - BU ASOSIY!
             # Tasodifiy g'olib uchun default promo kod yaratish
@@ -691,7 +682,7 @@ class RandomPhoneView(APIView):
                 'date': date_str,
                 'hour': hour_str,
                 'region': self.get_region_for_phone(selected_phone),
-                'total_eligible': len(eligible_phones)
+                'total_eligible': len(all_eligible_phones)
             })
 
         except Exception as e:
