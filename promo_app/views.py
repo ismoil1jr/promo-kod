@@ -615,65 +615,55 @@ class RandomPhoneView(APIView):
 
     def get(self, request):
         try:
-            # Sana filtri: barcha sanalardan (production uchun)
             from datetime import date
-            start_date = date(2024, 1, 1)  # 2024-yil boshidan barcha ma'lumotlar
+            from django.utils import timezone
 
-            # BARCHA RAQAMLARNI OLISH (production uchun - barcha urinishlarni qabul qilish)
+            # 📅 Sana filtri — 2025-yil 18-sentabrdan keyingi (shu kundan boshlab hozirgacha)
+            start_date = date(2025, 9, 18)
+            today = timezone.now().date()
+
+            # ✅ Faqat 18-sentabrdan KEYINGI (ya'ni 19 va undan keyingi) ma'lumotlarni oladi
             successful_attempts = SMSAttempt.objects.filter(
-                created_at__date__gte=start_date  # 2024-01-01 dan boshlab
+                is_successful=True,
+                created_at__date__gt=start_date,   # > 18-sentabr
+                created_at__date__lte=today        # <= bugun
             ).exclude(phone_number='').exclude(phone_number__isnull=True)
 
             if not successful_attempts.exists():
-                return Response({'error': 'Hech qanday to\'g\'ri promo kod yuborgan raqam topilmadi'}, status=400)
+                return Response({'error': "Hech qanday to'g'ri promo kod yuborgan raqam topilmadi"}, status=400)
 
-            # BAZADAGI BARCHA RAQAMLARDAN SODDA TASODIFIY TANLASH
-            eligible_phones = set()
-            for attempt in successful_attempts:
-                phone = attempt.phone_number
-                if phone not in self.PERMANENT_BLACKLIST:  # Faqat bloklanganlarni chiqarib tashlash
-                    eligible_phones.add(phone)
+            # 🔢 Raqamlarni filtrlash (bloklanganlarni chiqarib tashlash)
+            eligible_phones = {a.phone_number for a in successful_attempts if a.phone_number not in self.PERMANENT_BLACKLIST}
 
             if not eligible_phones:
                 return Response({'error': 'Bazadan mos raqam topilmadi'}, status=400)
 
-            # SODDA TASODIFIY TANLASH - bazadagi istalgan raqam
+            # 🎲 Tasodifiy raqam tanlash
             selected_phone = random.choice(list(eligible_phones))
             print(f"DEBUG: Bazadan tanlandi: {selected_phone} (jami {len(eligible_phones)} ta raqam)")
 
-            # G'OLIBNI SAQLASH - BU ASOSIY!
-            # Tasodifiy g'olib uchun default promo kod yaratish
-            try:
-                default_promo = PromoCode.objects.get(code='RANDOM_WINNER')
-            except PromoCode.DoesNotExist:
-                default_promo = PromoCode.objects.create(
-                    code='RANDOM_WINNER',
-                    status='used',
-                    description='Tasodifiy g\'olib uchun'
-                )
+            # 🏆 G'olib uchun promo kod tayyorlash
+            default_promo, _ = PromoCode.objects.get_or_create(
+                code='RANDOM_WINNER',
+                defaults={'status': 'used', 'description': "Tasodifiy g'olib uchun"}
+            )
 
-
-            # Create winner first without promo_code, then set it
+            # 🏁 G'olibni yaratish
             winner = Winner.objects.create(
                 phone_number=selected_phone,
+                promo_code=default_promo,
                 prize_description="Tasodifiy g'olib"
             )
 
-            # Now set the promo_code
-            winner.promo_code = default_promo
-            winner.save()
-
-            print(f"DEBUG: Winner created and updated successfully")
-
-            # G'OLIBNING BARCHA PROMO KODLARINI 0 GA TUSHIRISH
+            # 🔄 G'olibning promo kodlarini 0 ga tushirish
             self.reset_promo_codes(selected_phone)
 
-            # Hozirgi vaqt
+            # 🕒 Sana va vaqt
             now = timezone.now()
             date_str = now.strftime('%Y-%m-%d')
             hour_str = now.strftime('%H:%M:%S')
 
-            # Faylga yozish
+            # 💾 Faylga saqlash
             self.save_winner_to_file(selected_phone, date_str, hour_str)
 
             return Response({
@@ -683,7 +673,6 @@ class RandomPhoneView(APIView):
                 'region': self.get_region_for_phone(selected_phone),
                 'total_eligible': len(eligible_phones)
             })
-
 
         except Exception as e:
             logger.error(f"Random phone selection error: {str(e)}")
