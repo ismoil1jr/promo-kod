@@ -1,4 +1,3 @@
-# urls.py
 from django.urls import path
 from django.contrib import admin
 from . import views
@@ -26,8 +25,12 @@ urlpatterns = [
     path("statistics/", StatisticsView.as_view(), name="api_statistics"),
     path("winners/", WinnersListView.as_view(), name="api_winners"),
     path("health/", HealthCheckView.as_view(), name="health_check"),
+    
+    path("api/random-phone/", RandomPhoneView.as_view(), name="api_random_phone"),
     path("random-phone/", RandomPhoneView.as_view(), name="random_phone"),
     path("admin/api/random-phone/", RandomPhoneView.as_view(), name="admin_random_phone"),
+    
+    # Admin APIs
     path("admin/api/download-winners/", WinnersDownloadView.as_view(), name="download_winners"),
     path("admin/api/weekly-winners/", WeeklyWinnersView.as_view(), name="weekly_winners"),
 
