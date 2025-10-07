@@ -751,9 +751,6 @@ class PromoAdminSite(admin.AdminSite):
                 phones_list = list(successful_phones)
                 winner_phone = random.choice(phones_list)
 
-                # Debug loglari - production da olib tashlash mumkin
-                print(f"DEBUG: Bazadan tanlandi: {winner_phone} (jami {len(phones_list)} ta raqam)")
-
                 # G'olibning ishlatgan kodini topish
                 winner_attempt = SMSAttempt.objects.filter(
                     phone_number=winner_phone,
@@ -765,8 +762,6 @@ class PromoAdminSite(admin.AdminSite):
                     promo_code_obj = PromoCode.objects.filter(
                         code=winner_attempt.promo_code
                     ).first()
-
-                print(f"DEBUG: Using promo code id={promo_code_obj.id if promo_code_obj else None}")
 
                 # G'olibni yaratish - promo_code null bo'lishi mumkin
                 Winner.objects.create(

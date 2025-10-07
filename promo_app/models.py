@@ -145,7 +145,7 @@ class Winner(models.Model):
         ordering = ['-selected_at']
 
     def __str__(self):
-        return f"{self.phone_number} - {self.promo_code.code}"
+        return f"{self.phone_number} - {self.promo_code.code if self.promo_code else 'No promo'}"
 
 
 class SystemSettings(models.Model):

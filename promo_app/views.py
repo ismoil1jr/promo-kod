@@ -681,8 +681,9 @@ class RandomPhoneView(APIView):
                 'date': date_str,
                 'hour': hour_str,
                 'region': self.get_region_for_phone(selected_phone),
-                'total_eligible': len(all_eligible_phones)
+                'total_eligible': len(eligible_phones)
             })
+
 
         except Exception as e:
             logger.error(f"Random phone selection error: {str(e)}")
