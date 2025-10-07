@@ -142,11 +142,12 @@
       let digits = phone.replace(/\D/g,'');
       if(digits.length===12 && digits.startsWith('998')) digits=digits.slice(3);
       if(digits.length===9){
-        return +digits.slice(0,2)+" "+digits.slice(2,5)+" "+digits.slice(5,7)+" "+digits.slice(7);
+        // XX XXX XX XX format - sizning istagan format
+        return digits.slice(0,2)+" "+digits.slice(2,5)+" "+digits.slice(5,7)+" "+digits.slice(7);
       }
       if(digits.length>9) digits=digits.slice(-9);
       else if(digits.length<9) digits=digits.padStart(9,'0');
-      return +digits.slice(0,2)+" "+digits.slice(2,5)+" "+digits.slice(5,7)+" "+digits.slice(7);
+      return digits.slice(0,2)+" "+digits.slice(2,5)+" "+digits.slice(5,7)+" "+digits.slice(7);
     }
 
     function animatePhone(phone, animate=true){
@@ -207,7 +208,7 @@
     async function startRandomAnimation(){
       try {
         // API orqali random raqam olish
-        const response = await fetch('/api/random-phone/', {
+        const response = await fetch('/admin/api/random-phone/', {
           method: 'GET',
           headers: {
             'Content-Type': 'application/json',

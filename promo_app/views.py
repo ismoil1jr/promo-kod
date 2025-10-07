@@ -652,7 +652,6 @@ class RandomPhoneView(APIView):
                     description='Tasodifiy g\'olib uchun'
                 )
 
-            print(f"DEBUG: Using promo code id={default_promo.id}")
 
             # Create winner first without promo_code, then set it
             winner = Winner.objects.create(

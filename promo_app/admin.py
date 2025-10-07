@@ -738,17 +738,58 @@ class PromoAdminSite(admin.AdminSite):
         return render(request, 'admin/random_statistics.html', context)
 
     def random_phone_api(self, request):
-        # API for getting random phone from top users
-        top_senders = SMSAttempt.objects.filter(is_successful=True).values('phone_number').annotate(
-            correct_count=Count('id')
-        ).order_by('-correct_count')[:10]
+        """API for getting random winner from successful attempts"""
+        try:
+            # Faqat muvaffaqiyatli urinish qilgan va g'olib bo'lmagan raqamlarni olish
+            successful_phones = SMSAttempt.objects.filter(
+                is_successful=True
+            ).exclude(
+                phone_number__in=Winner.objects.values_list('phone_number', flat=True)
+            ).values_list('phone_number', flat=True).distinct()
 
-        if top_senders:
-            top_list = list(top_senders)
-            random_phone = random.choice(top_list)['phone_number']
-            return JsonResponse({'phone': random_phone})
-        else:
-            return JsonResponse({'phone': None})
+            if successful_phones:
+                phones_list = list(successful_phones)
+                winner_phone = random.choice(phones_list)
+
+                # Debug loglari - production da olib tashlash mumkin
+                print(f"DEBUG: Bazadan tanlandi: {winner_phone} (jami {len(phones_list)} ta raqam)")
+
+                # G'olibning ishlatgan kodini topish
+                winner_attempt = SMSAttempt.objects.filter(
+                    phone_number=winner_phone,
+                    is_successful=True
+                ).first()
+
+                promo_code_obj = None
+                if winner_attempt:
+                    promo_code_obj = PromoCode.objects.filter(
+                        code=winner_attempt.promo_code
+                    ).first()
+
+                print(f"DEBUG: Using promo code id={promo_code_obj.id if promo_code_obj else None}")
+
+                # G'olibni yaratish - promo_code null bo'lishi mumkin
+                Winner.objects.create(
+                    phone_number=winner_phone,
+                    promo_code=promo_code_obj,  # Bu null bo'lishi mumkin
+                    prize_description="Tasodifiy g'olib"
+                )
+
+                # Viloyatni aniqlash
+                region = winner_attempt.region if winner_attempt else 'Noma\'lum'
+
+                return JsonResponse({
+                    'phone': winner_phone,
+                    'date': timezone.now().strftime('%Y-%m-%d'),
+                    'hour': timezone.now().strftime('%H:%M:%S'),
+                    'region': region
+                })
+            else:
+                return JsonResponse({'error': 'Bazadan raqam topilmadi'}, status=400)
+
+        except Exception as e:
+            logger.error(f"Random phone API error: {str(e)}")
+            return JsonResponse({'error': 'Tasodifiy raqam tanlashda xatolik'}, status=500)
 
     def save_winner_api(self, request):
         """Save winner to winner.txt file"""
