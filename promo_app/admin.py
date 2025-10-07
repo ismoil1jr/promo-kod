@@ -21,6 +21,13 @@ from io import StringIO
 import codecs
 import logging
 
+from django.http import JsonResponse
+from django.utils import timezone
+from django.db import transaction
+import random, time, logging
+
+logger = logging.getLogger(__name__)
+
 logger = logging.getLogger(__name__)
 
 @admin.register(PromoCode)
@@ -738,53 +745,57 @@ class PromoAdminSite(admin.AdminSite):
         return render(request, 'admin/random_statistics.html', context)
 
     def random_phone_api(self, request):
-        """API for getting random winner from successful attempts"""
+        """API for getting a random winner from SMSAttempt (non-winners first, then all)."""
         try:
-            # Faqat muvaffaqiyatli urinish qilgan va g'olib bo'lmagan raqamlarni olish
-            successful_phones = SMSAttempt.objects.filter(
-                is_successful=True
-            ).exclude(
+            # 1️⃣ Avval faqat hali g'olib bo'lmagan raqamlarni olamiz
+            non_winner_qs = SMSAttempt.objects.filter(is_successful=True).exclude(
                 phone_number__in=Winner.objects.values_list('phone_number', flat=True)
-            ).values_list('phone_number', flat=True).distinct()
+            ).values_list('phone_number', flat=True)
 
-            if successful_phones:
-                phones_list = list(successful_phones)
-                winner_phone = random.choice(phones_list)
+            # 2️⃣ Agar bunday raqamlar tugagan bo‘lsa — endi barcha raqamlar qatnashadi
+            if non_winner_qs.exists():
+                phones_qs = non_winner_qs
+                logger.info("🎯 Tanlov: hali g'olib bo'lmagan raqamlar orasidan.")
+            else:
+                phones_qs = SMSAttempt.objects.filter(is_successful=True).values_list('phone_number', flat=True)
+                logger.info("♻️ Barcha raqamlar orasidan tanlanmoqda (g'oliblar ham qo'shildi).")
 
-                # G'olibning ishlatgan kodini topish
-                winner_attempt = SMSAttempt.objects.filter(
-                    phone_number=winner_phone,
-                    is_successful=True
-                ).first()
+            # 3️⃣ Unique raqamlar
+            phones_list = list(set([p for p in phones_qs if p and p.strip()]))
+            if not phones_list:
+                return JsonResponse({'error': 'Bazadan raqam topilmadi'}, status=400)
+
+            # 4️⃣ Random tanlash
+            random.seed(time.time_ns())
+            winner_phone = random.choice(phones_list)
+
+            # 5️⃣ Winnerni yaratish
+            with transaction.atomic():
+                winner_attempt = SMSAttempt.objects.filter(phone_number=winner_phone, is_successful=True).first()
 
                 promo_code_obj = None
-                if winner_attempt:
-                    promo_code_obj = PromoCode.objects.filter(
-                        code=winner_attempt.promo_code
-                    ).first()
+                if winner_attempt and winner_attempt.promo_code:
+                    promo_code_obj = PromoCode.objects.filter(code=winner_attempt.promo_code).first()
 
-                # G'olibni yaratish - promo_code null bo'lishi mumkin
                 Winner.objects.create(
                     phone_number=winner_phone,
-                    promo_code=promo_code_obj,  # Bu null bo'lishi mumkin
+                    promo_code=promo_code_obj,
                     prize_description="Tasodifiy g'olib"
                 )
 
-                # Viloyatni aniqlash
-                region = winner_attempt.region if winner_attempt else 'Noma\'lum'
+            region = winner_attempt.region if winner_attempt else "Noma'lum"
 
-                return JsonResponse({
-                    'phone': winner_phone,
-                    'date': timezone.now().strftime('%Y-%m-%d'),
-                    'hour': timezone.now().strftime('%H:%M:%S'),
-                    'region': region
-                })
-            else:
-                return JsonResponse({'error': 'Bazadan raqam topilmadi'}, status=400)
+            return JsonResponse({
+                'phone': winner_phone,
+                'date': timezone.now().strftime('%Y-%m-%d'),
+                'hour': timezone.now().strftime('%H:%M:%S'),
+                'region': region
+            })
 
         except Exception as e:
-            logger.error(f"Random phone API error: {str(e)}")
+            logger.exception(f"Random phone API error: {str(e)}")
             return JsonResponse({'error': 'Tasodifiy raqam tanlashda xatolik'}, status=500)
+
 
     def save_winner_api(self, request):
         """Save winner to winner.txt file"""
