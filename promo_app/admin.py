@@ -302,9 +302,9 @@ class PromoAdminSite(admin.AdminSite):
     # PromoAdminSite classiga qo'shing
 
     def api_random_statistics(self, request):
-        """Random statistika API"""
+        """Random statistika API - Faqat g'olib bo'lgan raqamlar"""
         try:
-            # Asosiy statistika
+            # Asosiy statistika - faqat Winner modelidan
             today = timezone.now().date()
             week_ago = today - timedelta(days=7)
             month_ago = today - timedelta(days=30)
@@ -317,13 +317,40 @@ class PromoAdminSite(admin.AdminSite):
                 'avg_per_day': round(Winner.objects.count() / 30, 1) if Winner.objects.count() > 0 else 0,
             }
             
-            # Viloyatlar bo'yicha statistika
-            region_stats = SMSAttempt.objects.filter(is_successful=True)\
-                .values('region')\
-                .annotate(total=Count('id'))\
-                .order_by('-total')
+            # Viloyatlar bo'yicha statistika - g'oliblardan
+            regions = {
+                '90': 'Toshkent', '91': 'Toshkent', '93': 'Toshkent', '94': 'Toshkent',
+                '95': 'Toshkent', '97': 'Toshkent', '98': 'Toshkent', '99': 'Toshkent',
+                '66': 'Samarqand', '65': 'Buxoro', '74': 'Andijon', '73': 'Farg\'ona',
+                '69': 'Namangan', '75': 'Qashqadaryo', '76': 'Surxondaryo',
+                '79': 'Navoiy', '72': 'Jizzax', '67': 'Sirdaryo', '62': 'Xorazm',
+                '61': 'Qoraqalpog\'iston'
+            }
             
-            # Haftalik va oylik ma'lumotlar
+            # G'oliblardan viloyat statistikasini yig'amiz
+            region_stats = []
+            for winner in Winner.objects.all():
+                phone_code = winner.phone_number[3:5] if len(winner.phone_number) > 5 else '00'
+                region = regions.get(phone_code, 'Noma\'lum')
+                
+                # Mavjud regionni topamiz yoki yangisini qo'shamiz
+                found = False
+                for reg_stat in region_stats:
+                    if reg_stat['region'] == region:
+                        reg_stat['total'] += 1
+                        found = True
+                        break
+                
+                if not found:
+                    region_stats.append({
+                        'region': region,
+                        'total': 1
+                    })
+            
+            # Tartiblash
+            region_stats = sorted(region_stats, key=lambda x: x['total'], reverse=True)
+            
+            # Haftalik va oylik ma'lumotlar - faqat g'oliblar
             weekly_data = self.get_time_series_data(7)
             monthly_data = self.get_time_series_data(30)
             
@@ -334,7 +361,7 @@ class PromoAdminSite(admin.AdminSite):
             
             return JsonResponse({
                 'stats': stats,
-                'region_stats': list(region_stats),
+                'region_stats': region_stats,
                 'weekly_data': weekly_data,
                 'monthly_data': monthly_data,
                 'recent_winners': list(recent_winners),
@@ -345,7 +372,7 @@ class PromoAdminSite(admin.AdminSite):
             return JsonResponse({'error': 'Statistika olishda xatolik'}, status=500)
 
     def get_time_series_data(self, days):
-        """Vaqt seriyasi ma'lumotlari"""
+        """Vaqt seriyasi ma'lumotlari - faqat g'oliblar"""
         data = []
         for i in range(days):
             date = timezone.now().date() - timedelta(days=i)
@@ -395,7 +422,7 @@ class PromoAdminSite(admin.AdminSite):
         return self.export_winners_report('monthly')
 
     def export_winners_report(self, report_type):
-        """G'oliblar hisobotini yaratish"""
+        """G'oliblar hisobotini yaratish - faqat g'olib bo'lganlar"""
         try:
             regions = {
                 '90': 'Toshkent', '91': 'Toshkent', '93': 'Toshkent', '94': 'Toshkent',
@@ -443,6 +470,7 @@ class PromoAdminSite(admin.AdminSite):
                 content += f"⏰ Vaqt: {winner.selected_at.strftime('%H:%M:%S')}\n"
                 content += f"🗺️ Viloyat: {region}\n"
                 content += f"🎫 Promo Kod: {winner.promo_code.code if winner.promo_code else 'Noma\'lum'}\n"
+                content += f"🏆 Sovrin: {winner.prize_description or 'Tasodifiy g\'olib'}\n"
                 content += "-" * 40 + "\n"
             
             response = HttpResponse(content, content_type='text/plain; charset=utf-8')
