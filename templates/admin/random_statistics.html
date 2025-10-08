@@ -583,6 +583,15 @@
     <a href="/admin/api/export-winners-full/" class="btn-modern btn-success" id="downloadBtn">
       📥 To'liq Hisobot Yuklab Olish (TXT)
     </a>
+    <a href="/admin/api/export-winners-daily/" class="btn-modern btn-primary">
+      📥 Kunlik G'oliblar (TXT)
+    </a>
+    <a href="/admin/api/export-winners-weekly/" class="btn-modern btn-primary">
+      📥 Haftalik G'oliblar (TXT)
+    </a>
+    <a href="/admin/api/export-winners-monthly/" class="btn-modern btn-primary">
+      📥 Oylik G'oliblar (TXT)
+    </a>
     <button class="btn-modern btn-primary" onclick="refreshStatistics()">
       🔄 Statistika Yangilash
     </button>
@@ -617,12 +626,13 @@
           <th>Vaqt</th>
           <th>Telefon Raqam</th>
           <th>Viloyat</th>
+          <th>Promo Kod</th>
           <th>Harakatlar</th>
         </tr>
       </thead>
       <tbody id="recentWinnersTable">
         <tr>
-          <td colspan="5" style="text-align: center; padding: 2rem; color: #999;">
+          <td colspan="6" style="text-align: center; padding: 2rem; color: #999;">
             Ma'lumotlar yuklanmoqda...
           </td>
         </tr>
@@ -663,8 +673,8 @@ function formatPhone(phone) {
 }
 
 // Delete winner
-async function deleteWinner(phoneNumber) {
-  if (!confirm(`Rostan ham "${formatPhone(phoneNumber)}" raqamini g'oliblar ro'yxatidan o'chirmoqchimisiz?`)) {
+async function deleteWinner(winnerId) {
+  if (!confirm(`Rostan ham bu g'olibni ro'yxatdan o'chirmoqchimisiz?`)) {
     return;
   }
 
@@ -675,7 +685,7 @@ async function deleteWinner(phoneNumber) {
         'Content-Type': 'application/json',
         'X-CSRFToken': '{{ csrf_token }}'
       },
-      body: JSON.stringify({ phone_number: phoneNumber })
+      body: JSON.stringify({ winner_id: winnerId })
     });
 
     const data = await response.json();
@@ -749,7 +759,7 @@ function updateRegionStats(regionStats) {
   regionContainer.innerHTML = regionStats.map(region => `
     <div class="region-item">
       <span class="region-name">${region.region || 'Noma\'lum'}</span>
-      <span class="region-count">${region.total} urinish</span>
+      <span class="region-count">${region.total} ta</span>
     </div>
   `).join('');
 }
@@ -864,7 +874,7 @@ function updateRecentWinnersTable(winners) {
   const tableBody = document.getElementById('recentWinnersTable');
 
   if (!winners || winners.length === 0) {
-    tableBody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 2rem; color: #999;">Hali g\'oliblar yo\'q</td></tr>';
+    tableBody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 2rem; color: #999;">Hali g\'oliblar yo\'q</td></tr>';
     return;
   }
 
@@ -895,8 +905,9 @@ function updateRecentWinnersTable(winners) {
         <td>${timeStr}</td>
         <td class="phone-cell">${formatPhone(winner.phone_number)}</td>
         <td>${region}</td>
+        <td>${winner.promo_code__code || 'Noma\'lum'}</td>
         <td class="actions-cell">
-          <button class="delete-btn" onclick="deleteWinner('${winner.phone_number}')" title="O'chirish">
+          <button class="delete-btn" onclick="deleteWinner(${winner.id})" title="O'chirish">
             🗑️
           </button>
         </td>

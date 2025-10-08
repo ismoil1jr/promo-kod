@@ -725,6 +725,138 @@ class RandomPhoneView(APIView):
 
 # --- KIRUVCHI SMS WEBHOOK ---
 
+
+class RandomStatisticsAPI(APIView):
+    def get(self, request):
+        try:
+            # Asosiy statistika
+            today = timezone.now().date()
+            week_ago = today - timedelta(days=7)
+            month_ago = today - timedelta(days=30)
+            
+            stats = {
+                'weekly_winners': Winner.objects.filter(selected_at__gte=week_ago).count(),
+                'monthly_winners': Winner.objects.filter(selected_at__gte=month_ago).count(),
+                'total_winners': Winner.objects.count(),
+                'today_winners': Winner.objects.filter(selected_at__date=today).count(),
+                'avg_per_day': round(Winner.objects.count() / 30, 1) if Winner.objects.count() > 0 else 0,
+            }
+            
+            # Viloyatlar bo'yicha statistika
+            region_stats = SMSAttempt.objects.filter(is_successful=True)\
+                .values('region')\
+                .annotate(total=Count('id'))\
+                .order_by('-total')
+            
+            # Haftalik va oylik ma'lumotlar
+            weekly_data = self.get_time_series_data(7)
+            monthly_data = self.get_time_series_data(30)
+            
+            # Oxirgi g'oliblar
+            recent_winners = Winner.objects.select_related('promo_code')\
+                .order_by('-selected_at')[:20]\
+                .values('id', 'phone_number', 'selected_at', 'promo_code__code')
+            
+            return Response({
+                'stats': stats,
+                'region_stats': list(region_stats),
+                'weekly_data': weekly_data,
+                'monthly_data': monthly_data,
+                'recent_winners': list(recent_winners),
+            })
+            
+        except Exception as e:
+            logger.error(f"Random statistics error: {str(e)}")
+            return Response({'error': 'Statistika olishda xatolik'}, status=500)
+    
+    def get_time_series_data(self, days):
+        data = []
+        for i in range(days):
+            date = timezone.now().date() - timedelta(days=i)
+            count = Winner.objects.filter(selected_at__date=date).count()
+            data.append({
+                'day': date.strftime('%m-%d'),
+                'count': count
+            })
+        return list(reversed(data))
+
+class DeleteWinnerAPI(APIView):
+    def post(self, request):
+        try:
+            winner_id = request.data.get('winner_id')
+            winner = Winner.objects.get(id=winner_id)
+            winner.delete()
+            
+            return Response({'success': True, 'message': 'G\'olib o\'chirildi'})
+        except Winner.DoesNotExist:
+            return Response({'error': 'G\'olib topilmadi'}, status=404)
+        except Exception as e:
+            logger.error(f"Delete winner error: {str(e)}")
+            return Response({'error': 'O\'chirishda xatolik'}, status=500)
+
+class ExportWinnersAPI(APIView):
+    def get(self, request, report_type):
+        try:
+            if report_type == 'full':
+                winners = Winner.objects.all().order_by('-selected_at')
+                filename = 'barcha_goliblar.txt'
+            elif report_type == 'daily':
+                today = timezone.now().date()
+                winners = Winner.objects.filter(selected_at__date=today)
+                filename = f'kunlik_goliblar_{today}.txt'
+            elif report_type == 'weekly':
+                week_ago = timezone.now().date() - timedelta(days=7)
+                winners = Winner.objects.filter(selected_at__gte=week_ago)
+                filename = 'haftalik_goliblar.txt'
+            elif report_type == 'monthly':
+                month_ago = timezone.now().date() - timedelta(days=30)
+                winners = Winner.objects.filter(selected_at__gte=month_ago)
+                filename = 'oylik_goliblar.txt'
+            else:
+                return Response({'error': 'Noto\'g\'ri hisobot turi'}, status=400)
+            
+            content = self.generate_winner_report(winners, report_type)
+            
+            response = HttpResponse(content, content_type='text/plain; charset=utf-8')
+            response['Content-Disposition'] = f'attachment; filename="{filename}"'
+            return response
+            
+        except Exception as e:
+            logger.error(f"Export winners error: {str(e)}")
+            return Response({'error': 'Hisobot yaratishda xatolik'}, status=500)
+    
+    def generate_winner_report(self, winners, report_type):
+        regions = {
+            '90': 'Toshkent', '91': 'Toshkent', '93': 'Toshkent', '94': 'Toshkent',
+            '95': 'Toshkent', '97': 'Toshkent', '98': 'Toshkent', '99': 'Toshkent',
+            '66': 'Samarqand', '65': 'Buxoro', '74': 'Andijon', '73': 'Farg\'ona',
+            '69': 'Namangan', '75': 'Qashqadaryo', '76': 'Surxondaryo',
+            '79': 'Navoiy', '72': 'Jizzax', '67': 'Sirdaryo', '62': 'Xorazm',
+            '61': 'Qoraqalpog\'iston'
+        }
+        
+        content = f"G'OLIBLAR RO'YXATI - {report_type.upper()}\n"
+        content += "=" * 50 + "\n"
+        content += f"Yaratilgan sana: {timezone.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
+        content += f"G'oliblar soni: {winners.count()}\n"
+        content += "=" * 50 + "\n\n"
+        
+        for winner in winners:
+            phone_code = winner.phone_number[3:5] if len(winner.phone_number) > 5 else '00'
+            region = regions.get(phone_code, 'Noma\'lum')
+            
+            content += f"Telefon: {winner.phone_number}\n"
+            content += f"Sana: {winner.selected_at.strftime('%Y-%m-%d')}\n"
+            content += f"Vaqt: {winner.selected_at.strftime('%H:%M:%S')}\n"
+            content += f"Viloyat: {region}\n"
+            content += f"Promo Kod: {winner.promo_code.code if winner.promo_code else 'Noma\'lum'}\n"
+            content += "-" * 30 + "\n"
+        
+        return content
+
+
+
+
 @method_decorator(csrf_exempt, name='dispatch')
 class SMSReceiveView(View):
     def post(self, request, *args, **kwargs):

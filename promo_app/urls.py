@@ -13,6 +13,9 @@ from .views import (
     RandomPhoneView,
     WinnersDownloadView,
     WeeklyWinnersView,
+    RandomStatisticsAPI,
+    DeleteWinnerAPI,
+    ExportWinnersAPI,
 )
 from .admin import admin_site
 
@@ -34,6 +37,9 @@ urlpatterns = [
     path("admin-random-phone/", RandomPhoneView.as_view(), name="admin_random_phone"),
     path("download-winners/", WinnersDownloadView.as_view(), name="download_winners"),
     path("weekly-winners/", WeeklyWinnersView.as_view(), name="weekly_winners"),
+    path("api/random-statistics/", RandomStatisticsAPI.as_view(), name="random_statistics"),
+    path("api/delete-winner/", DeleteWinnerAPI.as_view(), name="delete_winner"),
+    path("api/export-winners-<str:report_type>/", ExportWinnersAPI.as_view(), name="export_winners"),
 
     # === Django Admin panel ===
     path("admin/", admin_site.urls),
