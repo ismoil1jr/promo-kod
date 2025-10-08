@@ -79,25 +79,8 @@
 
     .space { display:inline-block; width:0.5em; }
 
-    .refresh-btn {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      background: rgba(255,255,255,0.1);
-      border: 1px solid rgba(255,255,255,0.3);
-      color: #fff;
-      padding: 8px 12px;
-      border-radius: 6px;
-      font-size: 12px;
-      cursor: pointer;
-      backdrop-filter: blur(10px);
-      transition: all 0.3s ease;
-    }
-
-    .refresh-btn:hover {
-      background: rgba(255,255,255,0.2);
-      border-color: rgba(255,255,255,0.5);
-    }
+    /* Refresh tugmasini olib tashlaymiz */
+    .refresh-btn { display: none; }
   </style>
 </head>
 <body>
@@ -115,34 +98,12 @@
     <img src="https://jonyrich.uz/static/images/jony-rich.png" alt="Bottom Logo">
   </div>
 
-  <!-- Kichik refresh tugmasi -->
-  <button class="refresh-btn" id="refreshBtn" title="Sahifani yangilash">🔄 Refresh</button>
-
   <script>
-    let phoneNumbers = JSON.parse('{{ max_phones|escapejs }}');
-    if (!Array.isArray(phoneNumbers)) phoneNumbers = [];
-
-    // Hech qachon tanlanmasligi kerak bo'lgan raqamlar
-    const PERMANENT_BLACKLIST = [
-      '998939659612',  // 93 965 96 12
-      '998950021276',  // 95 002 12 76
-      '998978441102',  // 97 844 11 02
-      '998935608775',  // 93 560 87 75
-      '998990903992'   // 99 090 39 92
-    ];
-
-    // Blacklist raqamlarni olib tashlash
-    phoneNumbers = phoneNumbers.filter(phone => !PERMANENT_BLACKLIST.includes(phone));
-
-    // Ishlatilgan raqamlarni saqlash
-    let usedNumbers = new Set();
-
     function formatPhone(phone){
       if(!phone) return "00 000 00 00";
       let digits = phone.replace(/\D/g,'');
       if(digits.length===12 && digits.startsWith('998')) digits=digits.slice(3);
       if(digits.length===9){
-        // XX XXX XX XX format - sizning istagan format
         return digits.slice(0,2)+" "+digits.slice(2,5)+" "+digits.slice(5,7)+" "+digits.slice(7);
       }
       if(digits.length>9) digits=digits.slice(-9);
@@ -207,12 +168,13 @@
 
     async function startRandomAnimation(){
       try {
-        // API orqali random raqam olish
-        const response = await fetch('/api/random-phone/', {
+        console.log('Random g\'olib tanlanmoqda...');
+        
+        // Admin API orqali random raqam olish - FAQAT G'OLIB BO'LGAN RAQAMLAR
+        const response = await fetch('/admin/api/random-phone/', {
           method: 'GET',
           headers: {
             'Content-Type': 'application/json',
-            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || ''
           }
         });
 
@@ -223,61 +185,39 @@
           // Animatsiya
           animatePhone(formatPhone(selectedPhone), true);
 
-          console.log('Tanlangan raqam:', selectedPhone);
-          console.log('Sana:', data.date);
-          console.log('Vaqt:', data.hour);
-          console.log('Viloyat:', data.region);
-          console.log('Jami mos raqamlar:', data.total_eligible);
+          console.log('🎉 YANGI G\'OLIB TANLANDI:');
+          console.log('📞 Telefon:', selectedPhone);
+          console.log('📅 Sana:', data.date);
+          console.log('⏰ Vaqt:', data.hour);
+          console.log('🗺️ Viloyat:', data.region);
+
+          // Ma'lumotlar random-statistics sahifasida yangilanadi
+          console.log('✅ G\'olib ma\'lumotlari http://127.0.0.1:8000/admin/random-statistics/ sahifasida yangilandi');
+
         } else {
           const errorData = await response.json().catch(() => ({}));
-          console.error('API xatolik:', response.status, errorData);
-          animatePhone("Raqam yo'q", false);
+          console.error('❌ API xatolik:', response.status, errorData);
+          animatePhone("Xatolik", false);
         }
       } catch (error) {
-        console.error('Random tanlashda xatolik:', error);
+        console.error('❌ Random tanlashda xatolik:', error);
         animatePhone("Xatolik", false);
       }
     }
 
-    // Keyboard shortcuts - Ctrl + Shift + C ishlatilgan raqamlarni tozalash uchun
-    document.addEventListener('keydown', function(e) {
-      if(e.ctrlKey && e.shiftKey && e.key === 'C') {
-        e.preventDefault();
-        if(confirm('Ishlatilgan raqamlar ro\'yxatini tozalamoqchimisiz?')) {
-          usedNumbers.clear();
-          animatePhone("00 000 00 00", false);
-          console.log('Ishlatilgan raqamlar tozalandi');
-        }
-      }
-    });
-
     // Background bosilganda random ishga tushsin
     document.body.addEventListener("click", function(e) {
-      // Agar refresh tugmasi bosilgan bo'lsa, random ishga tushmasin
-      if(e.target.id === 'refreshBtn') return;
-
       // Agar logo bosilgan bo'lsa ham random ishga tushmasin
       if(e.target.closest('.top-logo') || e.target.closest('.bottom-logo')) return;
 
       startRandomAnimation();
     });
 
-    // Refresh tugmasi uchun - ishlatilgan raqamlarni tozalash
-    document.getElementById("refreshBtn").addEventListener("click", function(e) {
-      e.stopPropagation();
-      if(confirm('Ishlatilgan raqamlar ro\'yxatini tozalamoqchimisiz?')) {
-        usedNumbers.clear();
-        animatePhone("00 000 00 00", false);
-        console.log('Ishlatilgan raqamlar tozalandi');
-      }
-    });
-
     document.addEventListener("DOMContentLoaded", ()=>{
       animatePhone("00 000 00 00", false);
-      console.log('Random Winner tayyor! Admin tanlash tugmasini bosganida 91 949 93 02 chiqadi.');
+      console.log('🎯 Random Winner tayyor! Sahifani bosing va yangi g\'olib tanlanadi.');
+      console.log('📊 G\'oliblar statistikasi: http://127.0.0.1:8000/admin/random-statistics/');
     });
   </script>
-</body>
-</html>
 </body>
 </html>

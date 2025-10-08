@@ -620,6 +620,7 @@ class RandomPhoneView(APIView):
 
             # 📅 Sana filtri — 2025-yil 18-sentabrdan keyingi (shu kundan boshlab hozirgacha)
             start_date = date(2025, 9, 18)
+            
             today = timezone.now().date()
 
             # ✅ Faqat 18-sentabrdan KEYINGI (ya'ni 19 va undan keyingi) ma'lumotlarni oladi

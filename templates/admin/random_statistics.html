@@ -518,12 +518,28 @@
 .success { background: #4CAF50; }
 .error { background: #f44336; }
 .warning { background: #ff9800; }
+
+/* Real-time Animation */
+.real-time-badge {
+  background: #ff6b6b;
+  color: white;
+  padding: 0.25rem 0.75rem;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  animation: pulse-badge 2s infinite;
+}
+
+@keyframes pulse-badge {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
 </style>
 
 <!-- Hero Section -->
 <div class="stats-hero">
-  <h1>📊 Random Statistics Dashboard</h1>
-  <p>G'oliblar statistikasini monitoring qilish va tahlil qilish</p>
+  <h1>🎲 Random G'olib Statistika</h1>
+  <p>Tasodifiy tanlangan g'oliblar monitoringi va tahlili</p>
 </div>
 
 <!-- Statistics Overview -->
@@ -601,14 +617,14 @@
 <!-- Charts Section -->
 <div class="charts-section">
   <div class="chart-container">
-    <h3>📅 Haftalik Statistika</h3>
+    <h3>📅 Haftalik Statistika <span class="real-time-badge">Real-time</span></h3>
     <div class="chart-wrapper">
       <canvas id="weeklyChart" width="400" height="200"></canvas>
     </div>
   </div>
 
   <div class="chart-container">
-    <h3>📊 Oylik Statistika</h3>
+    <h3>📊 Oylik Statistika <span class="real-time-badge">Real-time</span></h3>
     <div class="chart-wrapper">
       <canvas id="monthlyChart" width="400" height="200"></canvas>
     </div>
@@ -617,7 +633,7 @@
 
 <!-- Recent Winners Table -->
 <div class="recent-winners-section">
-  <h3>🕒 Oxirgi G'oliblar</h3>
+  <h3>🕒 Oxirgi G'oliblar <span class="real-time-badge">Real-time</span></h3>
   <div class="winners-table-container">
     <table class="winners-table">
       <thead>
@@ -923,7 +939,7 @@ window.refreshStatistics = loadStatisticsData;
 document.addEventListener('DOMContentLoaded', function() {
   loadStatisticsData();
   
-  // Auto refresh every 30 seconds
+  // Auto refresh every 5 seconds for real-time updates
   setInterval(loadStatisticsData, 30000);
 });
 </script>

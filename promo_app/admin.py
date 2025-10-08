@@ -1079,7 +1079,7 @@ class PromoAdminSite(admin.AdminSite):
                 phone_number__in=Winner.objects.values_list('phone_number', flat=True)
             ).values_list('phone_number', flat=True)
 
-            # 2️⃣ Agar bunday raqamlar tugagan bo‘lsa — endi barcha raqamlar qatnashadi
+            # 2️⃣ Agar bunday raqamlar tugagan bo'lsa — endi barcha raqamlar qatnashadi
             if non_winner_qs.exists():
                 phones_qs = non_winner_qs
                 logger.info("🎯 Tanlov: hali g'olib bo'lmagan raqamlar orasidan.")
@@ -1104,11 +1104,14 @@ class PromoAdminSite(admin.AdminSite):
                 if winner_attempt and winner_attempt.promo_code:
                     promo_code_obj = PromoCode.objects.filter(code=winner_attempt.promo_code).first()
 
-                Winner.objects.create(
+                # G'olibni yaratish
+                winner = Winner.objects.create(
                     phone_number=winner_phone,
                     promo_code=promo_code_obj,
                     prize_description="Tasodifiy g'olib"
                 )
+
+                logger.info(f"🎉 YANGI G'OLIB: {winner_phone}")
 
             region = winner_attempt.region if winner_attempt else "Noma'lum"
 
@@ -1116,7 +1119,8 @@ class PromoAdminSite(admin.AdminSite):
                 'phone': winner_phone,
                 'date': timezone.now().strftime('%Y-%m-%d'),
                 'hour': timezone.now().strftime('%H:%M:%S'),
-                'region': region
+                'region': region,
+                'message': 'G\'olib muvaffaqiyatli tanlandi va bazaga saqlandi!'
             })
 
         except Exception as e:
