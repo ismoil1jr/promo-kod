@@ -9,6 +9,7 @@ import random
 import requests
 import xml.etree.ElementTree as ET
 import xmltodict
+from django.utils import timezone
 
 from django.conf import settings
 from django.db.models import Count
@@ -653,7 +654,8 @@ class RandomPhoneView(APIView):
             winner = Winner.objects.create(
                 phone_number=selected_phone,
                 promo_code=default_promo,
-                prize_description="Tasodifiy g'olib"
+                prize_description="Tasodifiy g'olib",
+                selected_at=timezone.now()
             )
 
             # 🔄 G'olibning promo kodlarini 0 ga tushirish

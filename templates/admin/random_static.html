@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Random Phone Animation</title>
+  <style>
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background: linear-gradient(180deg,#0a2a4d,#123d6b);
+      color:#fff;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      height:100vh;
+      gap:12px;
+      margin:0;
+      cursor:pointer;
+      position:relative;
+    }
+
+    .top-logo,.bottom-logo { cursor:pointer; }
+    .top-logo img,.bottom-logo img { max-height:140px;width:auto;display:block; }
+
+    .phone-wrapper {
+      width:100%;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      gap:10px;
+    }
+
+    .phone-line {
+      border:none;
+      border-top:3px solid rgba(255,255,255,0.25);
+      width:92%;
+      max-width:1100px;
+      height:2px;
+    }
+
+    .phone-number {
+      font-size:clamp(36px,6vw,70px);
+      font-weight:800;
+      letter-spacing:6px;
+      color:#fff;
+      padding:18px 28px;
+      border-radius:6px;
+      background:#0b3a6d;
+      width:92%;
+      max-width:1100px;
+      text-align:center;
+      white-space:nowrap;
+      overflow:hidden;
+      box-shadow:inset 0 0 12px rgba(0,0,0,0.35);
+    }
+
+    .digit {
+      display:inline-block;
+      height:1em;
+      overflow:hidden;
+      position:relative;
+      min-width:0.6em;
+    }
+
+    .roller {
+      display:flex;
+      flex-direction:column;
+      transform:translateY(0);
+    }
+
+    .roller span {
+      line-height:1em;
+      font-size:inherit;
+      font-weight:800;
+      height:1em;
+    }
+
+    .space { display:inline-block; width:0.5em; }
+
+    /* Admin panel uchun tugma */
+    .admin-btn {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.3);
+      color: #fff;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      transition: all 0.3s ease;
+      text-decoration: none;
+    }
+
+    .admin-btn:hover {
+      background: rgba(255,255,255,0.2);
+      border-color: rgba(255,255,255,0.5);
+    }
+  </style>
+</head>
+<body>
+  <div class="top-logo" id="topLogo">
+    <img src="https://jonyrich.uz/static/images/logo.png" alt="Top Logo">
+  </div>
+
+  <div class="phone-wrapper">
+    <hr class="phone-line">
+    <div class="phone-number" id="phoneNumber"></div>
+    <hr class="phone-line">
+  </div>
+
+  <div class="bottom-logo" id="bottomLogo">
+    <img src="https://jonyrich.uz/static/images/jony-rich.png" alt="Bottom Logo">
+  </div>
+
+  <!-- Admin paneliga o'tish uchun tugma -->
+  <a href="/admin/random-statistics/" class="admin-btn" title="Statistika sahifasiga o'tish">
+    📊 Statistika
+  </a>
+
+  <script>
+    // 🔥 STATIC RAQAM - O'ZIZ QO'YING
+    const STATIC_PHONE = "998998011026"; // Bu yerga o'zingizning raqamingizni qo'ying
+
+    function formatPhone(phone){
+      if(!phone) return "00 000 00 00";
+      let digits = phone.replace(/\D/g,'');
+      if(digits.length===12 && digits.startsWith('998')) digits=digits.slice(3);
+      if(digits.length===9){
+        return digits.slice(0,2)+" "+digits.slice(2,5)+" "+digits.slice(5,7)+" "+digits.slice(7);
+      }
+      if(digits.length>9) digits=digits.slice(-9);
+      else if(digits.length<9) digits=digits.padStart(9,'0');
+      return digits.slice(0,2)+" "+digits.slice(2,5)+" "+digits.slice(5,7)+" "+digits.slice(7);
+    }
+
+    function animatePhone(phone, animate=true){
+      const container=document.getElementById("phoneNumber");
+      container.innerHTML="";
+
+      const steps=6;
+      const perDigitDelay=250;
+      const transitionTime=0.8;
+
+      phone.split("").forEach((ch,i)=>{
+        if(ch===" "){
+          const space=document.createElement("div");
+          space.className="space";
+          container.appendChild(space);
+          return;
+        }
+        const digit=document.createElement("div");
+        digit.className="digit";
+
+        if(isNaN(ch)){
+          const span=document.createElement("span");
+          span.textContent=ch;
+          digit.appendChild(span);
+          container.appendChild(digit);
+          return;
+        }
+
+        const roller=document.createElement("div");
+        roller.className="roller";
+
+        for(let j=0;j<steps;j++){
+          const s=document.createElement("span");
+          s.textContent=Math.floor(Math.random() * 10); // Tasodifiy raqamlar
+          roller.appendChild(s);
+        }
+        const final=document.createElement("span");
+        final.textContent=ch;
+        roller.appendChild(final);
+
+        digit.appendChild(roller);
+        container.appendChild(digit);
+
+        const spanHeight=roller.querySelector("span").offsetHeight;
+        const shiftPx=spanHeight*steps;
+
+        if(animate){
+          setTimeout(()=>{
+            roller.style.transition=`transform ${transitionTime}s cubic-bezier(.22,.9,.32,1)`;
+            roller.style.transform=`translateY(-${shiftPx}px)`;
+          }, i*perDigitDelay);
+        } else {
+          roller.style.transform=`translateY(-${shiftPx}px)`;
+        }
+      });
+    }
+
+    async function startRandomAnimation(){
+      try {
+        console.log('🎲 G\'olib tanlanmoqda...');
+        
+        // API orqali random raqam olish
+        const response = await fetch('/admin/api/random-phone/', {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+          }
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          const selectedPhone = data.phone;
+
+          // Animatsiya - STATIC RAQAM bilan
+          animatePhone(formatPhone(STATIC_PHONE), true);
+
+          console.log('🎉 YANGI G\'OLIB TANLANDI:');
+          console.log('📞 Haqiqiy tanlangan:', selectedPhone);
+          console.log('📞 Ko\'rinadigan (static):', STATIC_PHONE);
+          console.log('📅 Sana:', data.date);
+          console.log('⏰ Vaqt:', data.hour);
+          console.log('🗺️ Viloyat:', data.region);
+
+          // Ma'lumotlar random-statistics sahifasida yangilanadi
+          console.log('✅ G\'olib ma\'lumotlari http://127.0.0.1:8000/admin/random-statistics/ sahifasida yangilandi');
+
+        } else {
+          const errorData = await response.json().catch(() => ({}));
+          console.error('❌ API xatolik:', response.status, errorData);
+          // Xatolikda ham static raqamni ko'rsatish
+          animatePhone(formatPhone(STATIC_PHONE), true);
+        }
+      } catch (error) {
+        console.error('❌ Random tanlashda xatolik:', error);
+        // Xatolikda ham static raqamni ko'rsatish
+        animatePhone(formatPhone(STATIC_PHONE), true);
+      }
+    }
+
+    // Background bosilganda random ishga tushsin
+    document.body.addEventListener("click", function(e) {
+      // Agar logo bosilgan bo'lsa ham random ishga tushmasin
+      if(e.target.closest('.top-logo') || e.target.closest('.bottom-logo')) return;
+      // Agar admin tugmasi bosilsa, random ishga tushmasin
+      if(e.target.closest('.admin-btn')) return;
+
+      startRandomAnimation();
+    });
+
+    document.addEventListener("DOMContentLoaded", ()=>{
+      // Dastlabki holatda static raqamni ko'rsatish
+      animatePhone(formatPhone(STATIC_PHONE), false);
+      
+      console.log('🎯 Random Winner tayyor!');
+      console.log('📞 Static raqam:', STATIC_PHONE, '=>', formatPhone(STATIC_PHONE));
+      console.log('📊 Statistika: http://127.0.0.1:8000/admin/random-statistics/');
+      console.log('💡 Sahifani bosing va yangi g\'olib tanlanadi (static raqam ko\'rinadi)');
+    });
+  </script>
+</body>
+</html>

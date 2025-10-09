@@ -13,6 +13,8 @@ from .models import PromoCode, SMSAttempt, PhoneNumberBlock, Winner, SystemSetti
 from .views import admin_dashboard_view
 from django.conf import settings
 import csv
+from django.utils import timezone
+
 import json
 import random
 import string
@@ -1108,7 +1110,8 @@ class PromoAdminSite(admin.AdminSite):
                 winner = Winner.objects.create(
                     phone_number=winner_phone,
                     promo_code=promo_code_obj,
-                    prize_description="Tasodifiy g'olib"
+                    prize_description="Tasodifiy g'olib",
+                    selected_at=timezone.now()
                 )
 
                 logger.info(f"🎉 YANGI G'OLIB: {winner_phone}")

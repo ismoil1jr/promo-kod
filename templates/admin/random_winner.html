@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% load static %}
 <html lang="en">
 <head>
   <meta charset="utf-8" />
@@ -21,7 +22,7 @@
     }
 
     .top-logo,.bottom-logo { cursor:pointer; }
-    .top-logo img,.bottom-logo img { max-height:140px;width:auto;display:block; }
+    .top-logo img,.bottom-logo img { max-height:180px;width:auto;display:block; }
 
     .phone-wrapper {
       width:100%;
@@ -85,7 +86,7 @@
 </head>
 <body>
   <div class="top-logo" id="topLogo">
-    <img src="https://jonyrich.uz/static/images/logo.png" alt="Top Logo">
+    <img src="{% static 'images/super.png' %}" alt="Top Logo">
   </div>
 
   <div class="phone-wrapper">
@@ -95,7 +96,7 @@
   </div>
 
   <div class="bottom-logo" id="bottomLogo">
-    <img src="https://jonyrich.uz/static/images/jony-rich.png" alt="Bottom Logo">
+    <img src="{% static 'images/jony.png' %}" alt="Bottom Logo">
   </div>
 
   <script>
@@ -190,9 +191,6 @@
           console.log('📅 Sana:', data.date);
           console.log('⏰ Vaqt:', data.hour);
           console.log('🗺️ Viloyat:', data.region);
-
-          // Ma'lumotlar random-statistics sahifasida yangilanadi
-          console.log('✅ G\'olib ma\'lumotlari http://127.0.0.1:8000/admin/random-statistics/ sahifasida yangilandi');
 
         } else {
           const errorData = await response.json().catch(() => ({}));
