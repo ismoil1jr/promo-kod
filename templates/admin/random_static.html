@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% load static %}
 <html lang="en">
 <head>
   <meta charset="utf-8" />
@@ -21,7 +22,16 @@
     }
 
     .top-logo,.bottom-logo { cursor:pointer; }
-    .top-logo img,.bottom-logo img { max-height:140px;width:auto;display:block; }
+    .top-logo img { 
+      max-height:200px;
+      width:auto;
+      display:block; 
+    }
+    .bottom-logo img { 
+      max-height:140px;
+      width:auto;
+      display:block; 
+    }
 
     .phone-wrapper {
       width:100%;
@@ -78,33 +88,11 @@
     }
 
     .space { display:inline-block; width:0.5em; }
-
-    /* Admin panel uchun tugma */
-    .admin-btn {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      background: rgba(255,255,255,0.1);
-      border: 1px solid rgba(255,255,255,0.3);
-      color: #fff;
-      padding: 8px 12px;
-      border-radius: 6px;
-      font-size: 12px;
-      cursor: pointer;
-      backdrop-filter: blur(10px);
-      transition: all 0.3s ease;
-      text-decoration: none;
-    }
-
-    .admin-btn:hover {
-      background: rgba(255,255,255,0.2);
-      border-color: rgba(255,255,255,0.5);
-    }
   </style>
 </head>
 <body>
   <div class="top-logo" id="topLogo">
-    <img src="https://jonyrich.uz/static/images/logo.png" alt="Top Logo">
+    <img src="{% static 'images/super.png' %}" alt="Top Logo">
   </div>
 
   <div class="phone-wrapper">
@@ -114,17 +102,12 @@
   </div>
 
   <div class="bottom-logo" id="bottomLogo">
-    <img src="https://jonyrich.uz/static/images/jony-rich.png" alt="Bottom Logo">
+    <img src="{% static 'images/jony.png' %}" alt="Bottom Logo">
   </div>
 
-  <!-- Admin paneliga o'tish uchun tugma -->
-  <a href="/admin/random-statistics/" class="admin-btn" title="Statistika sahifasiga o'tish">
-    📊 Statistika
-  </a>
-
   <script>
-    // 🔥 STATIC RAQAM - O'ZIZ QO'YING
-    const STATIC_PHONE = "998998011026"; // Bu yerga o'zingizning raqamingizni qo'ying
+    // STATIC RAQAM - Bu yerda o'zingiz xohlagan raqamni qo'yishingiz mumkin
+    const staticPhone = "998011026"; // 99 801 10 26 raqami
 
     function formatPhone(phone){
       if(!phone) return "00 000 00 00";
@@ -169,7 +152,7 @@
 
         for(let j=0;j<steps;j++){
           const s=document.createElement("span");
-          s.textContent=Math.floor(Math.random() * 10); // Tasodifiy raqamlar
+          s.textContent="0";
           roller.appendChild(s);
         }
         const final=document.createElement("span");
@@ -193,66 +176,32 @@
       });
     }
 
-    async function startRandomAnimation(){
-      try {
-        console.log('🎲 G\'olib tanlanmoqda...');
-        
-        // API orqali random raqam olish
-        const response = await fetch('/admin/api/random-phone/', {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-          }
-        });
+    function showRandomPhone(){
+      console.log('🎲 Random bosildi - Telefon raqami chiqarilmoqda...');
+      
+      // Static raqamni chiqarish
+      animatePhone(formatPhone(staticPhone), true);
 
-        if (response.ok) {
-          const data = await response.json();
-          const selectedPhone = data.phone;
-
-          // Animatsiya - STATIC RAQAM bilan
-          animatePhone(formatPhone(STATIC_PHONE), true);
-
-          console.log('🎉 YANGI G\'OLIB TANLANDI:');
-          console.log('📞 Haqiqiy tanlangan:', selectedPhone);
-          console.log('📞 Ko\'rinadigan (static):', STATIC_PHONE);
-          console.log('📅 Sana:', data.date);
-          console.log('⏰ Vaqt:', data.hour);
-          console.log('🗺️ Viloyat:', data.region);
-
-          // Ma'lumotlar random-statistics sahifasida yangilanadi
-          console.log('✅ G\'olib ma\'lumotlari http://127.0.0.1:8000/admin/random-statistics/ sahifasida yangilandi');
-
-        } else {
-          const errorData = await response.json().catch(() => ({}));
-          console.error('❌ API xatolik:', response.status, errorData);
-          // Xatolikda ham static raqamni ko'rsatish
-          animatePhone(formatPhone(STATIC_PHONE), true);
-        }
-      } catch (error) {
-        console.error('❌ Random tanlashda xatolik:', error);
-        // Xatolikda ham static raqamni ko'rsatish
-        animatePhone(formatPhone(STATIC_PHONE), true);
-      }
+      console.log('✅ TELEFON RAQAMI CHIQDI:');
+      console.log('📞 Telefon:', staticPhone);
+      console.log('📞 Formatlangan:', formatPhone(staticPhone));
+      console.log('📅 Sana:', new Date().toLocaleDateString());
+      console.log('⏰ Vaqt:', new Date().toLocaleTimeString());
     }
 
     // Background bosilganda random ishga tushsin
     document.body.addEventListener("click", function(e) {
-      // Agar logo bosilgan bo'lsa ham random ishga tushmasin
+      // Agar logo bosilgan bo'lsa random ishga tushmasin
       if(e.target.closest('.top-logo') || e.target.closest('.bottom-logo')) return;
-      // Agar admin tugmasi bosilsa, random ishga tushmasin
-      if(e.target.closest('.admin-btn')) return;
 
-      startRandomAnimation();
+      showRandomPhone();
     });
 
     document.addEventListener("DOMContentLoaded", ()=>{
-      // Dastlabki holatda static raqamni ko'rsatish
-      animatePhone(formatPhone(STATIC_PHONE), false);
-      
-      console.log('🎯 Random Winner tayyor!');
-      console.log('📞 Static raqam:', STATIC_PHONE, '=>', formatPhone(STATIC_PHONE));
-      console.log('📊 Statistika: http://127.0.0.1:8000/admin/random-statistics/');
-      console.log('💡 Sahifani bosing va yangi g\'olib tanlanadi (static raqam ko\'rinadi)');
+      // Dastlabki holatda 00 000 00 00 ko'rsatish
+      animatePhone("00 000 00 00", false);
+      console.log('🎯 Sayt tayyor! Sahifani bosing va telefon raqami chiqadi.');
+      console.log('📞 Static raqam:', staticPhone, '- Bu raqam random bosilganda chiqadi');
     });
   </script>
 </body>
