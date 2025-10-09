@@ -620,7 +620,7 @@ class RandomPhoneView(APIView):
             from django.utils import timezone
 
             # 📅 Sana filtri — 2025-yil 18-sentabrdan keyingi (shu kundan boshlab hozirgacha)
-            start_date = date(2025, 9, 18)
+            start_date = date(2025, 9, 25)
             
             today = timezone.now().date()
 
