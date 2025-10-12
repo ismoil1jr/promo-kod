@@ -926,6 +926,7 @@ function updateRecentWinnersTable(winners) {
     });
 
     const region = getRegion(winner.phone_number);
+    const promoCode = winner.promo_code__code || 'Tasodifiy (Noma\'lum kod)';  // Yangi: bo'sh bo'lsa shunday ko'rsat
 
     return `
       <tr>
@@ -933,7 +934,7 @@ function updateRecentWinnersTable(winners) {
         <td>${timeStr}</td>
         <td class="phone-cell">${formatPhone(winner.phone_number)}</td>
         <td>${region}</td>
-        <td>${winner.promo_code__code || 'Noma\'lum'}</td>
+        <td>${promoCode}</td>
         <td class="actions-cell">
           <button class="delete-btn" onclick="deleteWinner(${winner.id}, '${winner.phone_number}')" title="O'chirish">
             🗑️ O'chirish
