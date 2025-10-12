@@ -45,10 +45,10 @@ from django.utils import timezone
 class RandomStatisticsAPI(APIView):
     def get(self, request):
         try:
-            # Faqat random tanlov orqali g'olib bo'lganlar
-            winners = Winner.objects.all().order_by('-selected_at')
+            # FAQAT TASODIFIY G'OLIBLARNI FILTER QILISH (promo_code None bo'lganlar)
+            winners = Winner.objects.filter(promo_code__isnull=True).order_by('-selected_at')
             
-            # Asosiy statistika
+            # Asosiy statistika (filter bilan)
             today = timezone.now().date()
             week_ago = today - timedelta(days=7)
             month_ago = today - timedelta(days=30)
@@ -61,9 +61,9 @@ class RandomStatisticsAPI(APIView):
                 'avg_per_day': round(winners.count() / 30, 1) if winners.count() > 0 else 0,
             }
             
-            # Viloyatlar bo'yicha statistika
+            # Viloyatlar bo'yicha statistika (filter bilan)
             region_stats = []
-            for winner in winners:
+            for winner in winners:  # winners allaqachon filterlangan
                 region = self.get_region_for_phone(winner.phone_number)
                 
                 # Mavjud regionni topamiz yoki yangisini qo'shamiz
@@ -83,11 +83,11 @@ class RandomStatisticsAPI(APIView):
             # Tartiblash
             region_stats = sorted(region_stats, key=lambda x: x['total'], reverse=True)
             
-            # Haftalik va oylik ma'lumotlar
+            # Haftalik va oylik ma'lumotlar (filter bilan)
             weekly_data = self.get_time_series_data(7)
             monthly_data = self.get_time_series_data(30)
             
-            # Oxirgi g'oliblar
+            # Oxirgi g'oliblar (filter bilan)
             recent_winners = winners.select_related('promo_code')[:20].values(
                 'id', 'phone_number', 'selected_at', 'promo_code__code'
             )
@@ -105,11 +105,11 @@ class RandomStatisticsAPI(APIView):
             return Response({'error': 'Statistika olishda xatolik'}, status=500)
     
     def get_time_series_data(self, days):
-        """Vaqt seriyasi ma'lumotlari"""
+        """Vaqt seriyasi ma'lumotlari (filter bilan)"""
         data = []
         for i in range(days):
             date = timezone.now().date() - timedelta(days=i)
-            count = Winner.objects.filter(selected_at__date=date).count()
+            count = Winner.objects.filter(promo_code__isnull=True, selected_at__date=date).count()
             data.append({
                 'day': date.strftime('%m-%d'),
                 'count': count
