@@ -541,16 +541,17 @@ class WinnersListView(APIView):
                 {
                     "phone_number": w.phone_number,
                     "promo_code": getattr(w.promo_code, "code", str(w.promo_code_id)),
-                    "selected_at": w.selected_at,
+                    "selected_at": w.selected_at.isoformat(),
                     "prize_description": w.prize_description,
                     "is_notified": w.is_notified,
+                    # Tanlov turini aniqlash (agar mavjud bo'lsa)
+                    "selection_type": getattr(w, 'selection_type', 'yangi_golib')
                 } for w in winners
             ]
             return Response({'winners': data, 'total_winners': len(data)})
         except Exception as e:
             logger.error(f"Winners list error: {str(e)}")
-            return Response({'error': "G'oliblar ro'yxatini olishda xatolik"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
+            return Response({'error': "G'oliblar ro'yxatini olishda xatolik"}, status=500)
 
 class HealthCheckView(APIView):
     def get(self, request):
@@ -619,62 +620,77 @@ class RandomPhoneView(APIView):
             from datetime import date
             from django.utils import timezone
 
-            # 📅 Sana filtri — 2025-yil 25-sentabrdan keyingi (shu kundan boshlab hozirgacha)
+            # 📅 Sana filtri
             start_date = date(2025, 9, 30)
-            
             today = timezone.now().date()
 
-            # ✅ Faqat 18-sentabrdan KEYINGI (ya'ni 19 va undan keyingi) ma'lumotlarni oladi
+            # ✅ Faqat to'g'ri promo kod yuborganlar
             successful_attempts = SMSAttempt.objects.filter(
                 is_successful=True,
-                created_at__date__gte=start_date,   # > 18-sentabr
-                created_at__date__lte=today        # <= bugun
+                created_at__date__gte=start_date,
+                created_at__date__lte=today
             ).exclude(phone_number='').exclude(phone_number__isnull=True)
 
             if not successful_attempts.exists():
                 return Response({'error': "Hech qanday to'g'ri promo kod yuborgan raqam topilmadi"}, status=400)
 
-            # 🔢 Raqamlarni filtrlash (bloklanganlarni chiqarib tashlash)
-            eligible_phones = {a.phone_number for a in successful_attempts if a.phone_number not in self.PERMANENT_BLACKLIST}
+            # 🔢 Barcha muvaffaqiyatli raqamlar
+            all_successful_phones = list(set([
+                a.phone_number for a in successful_attempts 
+                if a.phone_number not in self.PERMANENT_BLACKLIST
+            ]))
 
-            if not eligible_phones:
+            if not all_successful_phones:
                 return Response({'error': 'Bazadan mos raqam topilmadi'}, status=400)
 
-            # 🎲 Tasodifiy raqam tanlash
-            selected_phone = random.choice(list(eligible_phones))
-            print(f"DEBUG: Bazadan tanlandi: {selected_phone} (jami {len(eligible_phones)} ta raqam)")
+            # 🏆 Hali g'olib bo'lmagan raqamlarni topish
+            existing_winners = Winner.objects.values_list('phone_number', flat=True)
+            non_winner_phones = [phone for phone in all_successful_phones if phone not in existing_winners]
 
-            # 🏆 G'olib uchun promo kod tayyorlash
-            default_promo, _ = PromoCode.objects.get_or_create(
-                code='RANDOM_WINNER',
-                defaults={'status': 'used', 'description': "Tasodifiy g'olib uchun"}
-            )
+            # 🎲 ASOSIY TANLOV LOGIKASI
+            if non_winner_phones:
+                # 1. Avval hali g'olib bo'lmaganlardan tanlash
+                selected_phone = random.choice(non_winner_phones)
+                selection_type = "yangi_golib"
+                print(f"YANGI G'OLIB: {selected_phone} ({len(non_winner_phones)} ta yangi nomzod qoldi)")
+                
+                # Yangi g'olibni bazaga qo'shish
+                default_promo, _ = PromoCode.objects.get_or_create(
+                    code='RANDOM_WINNER',
+                    defaults={'status': 'used', 'description': "Tasodifiy g'olib uchun"}
+                )
 
-            # 🏁 G'olibni yaratish
-            winner = Winner.objects.create(
-                phone_number=selected_phone,
-                promo_code=default_promo,
-                prize_description="Tasodifiy g'olib",
-                selected_at=timezone.now()
-            )
+                winner = Winner.objects.create(
+                    phone_number=selected_phone,
+                    promo_code=default_promo,
+                    prize_description="Tasodifiy g'olib",
+                    selected_at=timezone.now()
+                )
+                
+            else:
+                # 2. Hammasi allaqachon g'olib bo'lgan, shu g'oliblardan tasodifiy tanlash
+                selected_phone = random.choice(all_successful_phones)
+                selection_type = "qayta_golib"
+                print(f"QAYTA G'OLIB: {selected_phone} (barcha {len(all_successful_phones)} ta allaqachon g'olib)")
 
-            # 🔄 G'olibning promo kodlarini 0 ga tushirish
-            self.reset_promo_codes(selected_phone)
-
-            # 🕒 Sana va vaqt
+            # 📊 Ma'lumotlarni tayyorlash
+            region = self.get_region_for_phone(selected_phone)
             now = timezone.now()
             date_str = now.strftime('%Y-%m-%d')
             hour_str = now.strftime('%H:%M:%S')
 
             # 💾 Faylga saqlash
-            self.save_winner_to_file(selected_phone, date_str, hour_str)
+            self.save_winner_to_file(selected_phone, date_str, hour_str, region, selection_type)
 
             return Response({
                 'phone': selected_phone,
                 'date': date_str,
                 'hour': hour_str,
-                'region': self.get_region_for_phone(selected_phone),
-                'total_eligible': len(eligible_phones)
+                'region': region,
+                'selection_type': selection_type,
+                'total_candidates': len(all_successful_phones),
+                'remaining_new_candidates': len(non_winner_phones),
+                'message': 'Yangi g\'olib tanlandi' if selection_type == 'yangi_golib' else 'Qayta g\'olib tanlandi'
             })
 
         except Exception as e:
@@ -682,28 +698,71 @@ class RandomPhoneView(APIView):
             return Response({'error': 'Tasodifiy raqam tanlashda xatolik'}, status=500)
 
     def get_region_for_phone(self, phone):
-        """Telefon raqami uchun viloyatni aniqlash"""
-        attempt = SMSAttempt.objects.filter(phone_number=phone).first()
-        return attempt.region if attempt else 'Noma\'lum'
+        """📱 Telefon raqami uchun taxminiy viloyatni aniqlash (mobil kod asosida)"""
+        regions = {
+            # 🏙 Toshkent shahri va viloyati
+            '90': 'Toshkent', '91': 'Toshkent', '93': 'Toshkent',
+            '94': 'Toshkent', '95': 'Toshkent', '97': 'Toshkent', '99': 'Toshkent',
+            '98': 'Toshkent', '33': 'Toshkent',  # Humans ham asosan Toshkentda
 
-    def save_winner_to_file(self, phone, date, time):
+            # 📍 Samarqand
+            '93': 'Samarqand', '97': 'Samarqand', '99': 'Samarqand',
+
+            # 📍 Farg‘ona
+            '93': 'Farg‘ona', '97': 'Farg‘ona', '99': 'Farg‘ona',
+
+            # 📍 Andijon
+            '93': 'Andijon', '97': 'Andijon', '99': 'Andijon',
+
+            # 📍 Namangan
+            '93': 'Namangan', '97': 'Namangan',
+
+            # 📍 Buxoro
+            '90': 'Buxoro', '97': 'Buxoro', '99': 'Buxoro',
+
+            # 📍 Navoiy
+            '97': 'Navoiy', '99': 'Navoiy',
+
+            # 📍 Qashqadaryo
+            '93': 'Qashqadaryo', '97': 'Qashqadaryo', '99': 'Qashqadaryo',
+
+            # 📍 Surxondaryo
+            '97': 'Surxondaryo', '93': 'Surxondaryo', '99': 'Surxondaryo',
+
+            # 📍 Jizzax
+            '97': 'Jizzax', '93': 'Jizzax', '99': 'Jizzax',
+
+            # 📍 Sirdaryo
+            '97': 'Sirdaryo', '93': 'Sirdaryo', '99': 'Sirdaryo',
+
+            # 📍 Xorazm
+            '90': 'Xorazm', '93': 'Xorazm', '97': 'Xorazm', '99': 'Xorazm',
+
+            # 📍 Qoraqalpog‘iston
+            '90': 'Qoraqalpog‘iston', '97': 'Qoraqalpog‘iston', '99': 'Qoraqalpog‘iston'
+        }
+
+        if phone and len(phone) >= 5:
+            phone_code = phone[3:5]
+            return regions.get(phone_code, "Noma'lum")
+        return "Noma'lum"
+
+    def save_winner_to_file(self, phone, date, time, region, selection_type):
         """G'olib ma'lumotlarini faylga saqlash"""
         try:
             import os
-            region = self.get_region_for_phone(phone)
-            winner_data = f"{phone},{date},{time},{region}\n"
+            winner_data = f"{phone},{date},{time},{region},{selection_type}\n"
 
-            # 1_week.txt ga saqlash
+            # 1_week.txt va 1_month.txt ga saqlash
             week_file = os.path.join(settings.BASE_DIR, '1_week.txt')
+            month_file = os.path.join(settings.BASE_DIR, '1_month.txt')
+            
             with open(week_file, 'a', encoding='utf-8') as f:
                 f.write(winner_data)
-
-            # 1_month.txt ga saqlash
-            month_file = os.path.join(settings.BASE_DIR, '1_month.txt')
             with open(month_file, 'a', encoding='utf-8') as f:
                 f.write(winner_data)
 
-            logger.info(f"G'olib saqlandi: {winner_data.strip()}")
+            logger.info(f"G'olib saqlandi: {phone} - {selection_type}")
         except Exception as e:
             logger.error(f"Winner file save error: {str(e)}")
 

@@ -29,7 +29,7 @@ urlpatterns = [
     path("statistics/", StatisticsView.as_view(), name="api_statistics"),
     path("winners/", WinnersListView.as_view(), name="api_winners"),
     path("health/", HealthCheckView.as_view(), name="health_check"),
-
+    path("api/winners-list/", WinnersListView.as_view(), name="admin_winners_list"),
     # 🎯 Tasodifiy raqam tanlash (asosiy API)
     path("random-phone/", RandomPhoneView.as_view(), name="random_phone"),
 

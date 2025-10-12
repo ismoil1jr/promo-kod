@@ -105,55 +105,11 @@
   color: white;
 }
 
-.winners-display {
-  max-height: 250px;
-  overflow-y: auto;
-  margin-bottom: 1rem;
-}
-
-.winner-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.75rem 1rem;
-  margin-bottom: 0.5rem;
-  background: #f8f9fa;
-  border-radius: 8px;
-  border-left: 3px solid #667eea;
-  transition: all 0.2s ease;
-  position: relative;
-}
-
-.winner-item:hover {
-  background: #e9ecef;
-  transform: translateX(5px);
-}
-
-.winner-phone {
-  font-weight: 600;
-  color: #333;
-  font-size: 1.1rem;
-}
-
-.winner-time {
-  color: #666;
-  font-size: 0.9rem;
-}
-
-.delete-btn {
-  background: #dc3545;
-  color: white;
-  border: none;
-  padding: 0.25rem 0.5rem;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 0.8rem;
-  transition: all 0.2s ease;
-}
-
-.delete-btn:hover {
-  background: #c82333;
-  transform: scale(1.05);
+.stat-number {
+  font-size: 3rem;
+  font-weight: 700;
+  color: #667eea;
+  margin: 0;
 }
 
 .no-winners {
@@ -534,6 +490,22 @@
   0%, 100% { opacity: 1; }
   50% { opacity: 0.7; }
 }
+
+.delete-btn {
+  background: #dc3545;
+  color: white;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  transition: all 0.2s ease;
+}
+
+.delete-btn:hover {
+  background: #c82333;
+  transform: scale(1.05);
+}
 </style>
 
 <!-- Hero Section -->
@@ -596,7 +568,7 @@
 <div class="download-section">
   <h3>G'oliblar Ro'yxatini Yuklab Olish</h3>
   <div class="download-buttons">
-    <a href="/admin/api/export-winners-full/" class="btn-modern btn-success" id="downloadBtn">
+    <a href="/admin/api/export-winners-full/" class="btn-modern btn-success">
       📥 To'liq Hisobot Yuklab Olish (TXT)
     </a>
     <a href="/admin/api/export-winners-daily/" class="btn-modern btn-primary">
@@ -648,7 +620,7 @@
       </thead>
       <tbody id="recentWinnersTable">
         <tr>
-          <td colspan="6" style="text-align: center; padding: 2rem; color: #999;">
+          <td colspan="6" class="no-winners">
             Ma'lumotlar yuklanmoqda...
           </td>
         </tr>
@@ -688,9 +660,60 @@ function formatPhone(phone) {
   return phone;
 }
 
-// Delete winner
-async function deleteWinner(winnerId) {
-  if (!confirm(`Rostan ham bu g'olibni ro'yxatdan o'chirmoqchimisiz?`)) {
+// 📱 Telefon raqamidan taxminiy viloyat nomini aniqlash
+function getRegion(phone) {
+  if (!phone || phone.length < 5) return "Noma'lum";
+
+  const regions = {
+    // 🏙 Toshkent
+    '90': 'Toshkent', '91': 'Toshkent', '93': 'Toshkent', '94': 'Toshkent',
+    '95': 'Toshkent', '97': 'Toshkent', '98': 'Toshkent', '99': 'Toshkent', '33': 'Toshkent',
+
+    // 📍 Samarqand
+    '93': 'Samarqand', '97': 'Samarqand', '99': 'Samarqand',
+
+    // 📍 Farg‘ona
+    '93': 'Farg‘ona', '97': 'Farg‘ona', '99': 'Farg‘ona',
+
+    // 📍 Andijon
+    '93': 'Andijon', '97': 'Andijon', '99': 'Andijon',
+
+    // 📍 Namangan
+    '93': 'Namangan', '97': 'Namangan',
+
+    // 📍 Buxoro
+    '90': 'Buxoro', '97': 'Buxoro', '99': 'Buxoro',
+
+    // 📍 Navoiy
+    '97': 'Navoiy', '99': 'Navoiy',
+
+    // 📍 Qashqadaryo
+    '93': 'Qashqadaryo', '97': 'Qashqadaryo', '99': 'Qashqadaryo',
+
+    // 📍 Surxondaryo
+    '97': 'Surxondaryo', '93': 'Surxondaryo', '99': 'Surxondaryo',
+
+    // 📍 Jizzax
+    '97': 'Jizzax', '93': 'Jizzax', '99': 'Jizzax',
+
+    // 📍 Sirdaryo
+    '97': 'Sirdaryo', '93': 'Sirdaryo', '99': 'Sirdaryo',
+
+    // 📍 Xorazm
+    '90': 'Xorazm', '93': 'Xorazm', '97': 'Xorazm', '99': 'Xorazm',
+
+    // 📍 Qoraqalpog‘iston
+    '90': 'Qoraqalpog‘iston', '97': 'Qoraqalpog‘iston', '99': 'Qoraqalpog‘iston'
+  };
+
+  const phoneCode = phone.substring(3, 5);
+  return regions[phoneCode] || "Noma'lum";
+}
+
+
+// Delete winner with admin confirmation
+async function deleteWinner(winnerId, phoneNumber) {
+  if (!confirm(`Rostan ham "${formatPhone(phoneNumber)}" raqamini g'oliblar ro'yxatidan o'chirmoqchimisiz?\n\nBu harakatni qaytarib bo'lmaydi!`)) {
     return;
   }
 
@@ -890,7 +913,7 @@ function updateRecentWinnersTable(winners) {
   const tableBody = document.getElementById('recentWinnersTable');
 
   if (!winners || winners.length === 0) {
-    tableBody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 2rem; color: #999;">Hali g\'oliblar yo\'q</td></tr>';
+    tableBody.innerHTML = '<tr><td colspan="6" class="no-winners">Hali g\'oliblar yo\'q</td></tr>';
     return;
   }
 
@@ -902,18 +925,7 @@ function updateRecentWinnersTable(winners) {
       minute: '2-digit'
     });
 
-    // Get region from phone code
-    const phoneCode = winner.phone_number.substring(3, 5);
-    const regions = {
-      '90': 'Toshkent', '91': 'Toshkent', '93': 'Toshkent', '94': 'Toshkent',
-      '95': 'Toshkent', '97': 'Toshkent', '98': 'Toshkent', '99': 'Toshkent',
-      '66': 'Samarqand', '65': 'Buxoro', '74': 'Andijon', '73': 'Farg\'ona',
-      '69': 'Namangan', '75': 'Qashqadaryo', '76': 'Surxondaryo',
-      '79': 'Navoiy', '72': 'Jizzax', '67': 'Sirdaryo', '62': 'Xorazm',
-      '61': 'Qoraqalpog\'iston'
-    };
-
-    const region = regions[phoneCode] || 'Noma\'lum';
+    const region = getRegion(winner.phone_number);
 
     return `
       <tr>
@@ -923,8 +935,8 @@ function updateRecentWinnersTable(winners) {
         <td>${region}</td>
         <td>${winner.promo_code__code || 'Noma\'lum'}</td>
         <td class="actions-cell">
-          <button class="delete-btn" onclick="deleteWinner(${winner.id})" title="O'chirish">
-            🗑️
+          <button class="delete-btn" onclick="deleteWinner(${winner.id}, '${winner.phone_number}')" title="O'chirish">
+            🗑️ O'chirish
           </button>
         </td>
       </tr>
@@ -939,7 +951,7 @@ window.refreshStatistics = loadStatisticsData;
 document.addEventListener('DOMContentLoaded', function() {
   loadStatisticsData();
   
-  // Auto refresh every 5 seconds for real-time updates
+  // Auto refresh every 30 seconds for real-time updates
   setInterval(loadStatisticsData, 30000);
 });
 </script>

@@ -14,6 +14,8 @@ from .views import admin_dashboard_view
 from django.conf import settings
 import csv
 from django.utils import timezone
+from django.views import View
+from rest_framework.response import Response
 
 import json
 import random
@@ -43,37 +45,56 @@ from django.utils import timezone
 class RandomStatisticsAPI(APIView):
     def get(self, request):
         try:
+            # Faqat random tanlov orqali g'olib bo'lganlar
+            winners = Winner.objects.all().order_by('-selected_at')
+            
             # Asosiy statistika
             today = timezone.now().date()
             week_ago = today - timedelta(days=7)
             month_ago = today - timedelta(days=30)
             
             stats = {
-                'weekly_winners': Winner.objects.filter(selected_at__gte=week_ago).count(),
-                'monthly_winners': Winner.objects.filter(selected_at__gte=month_ago).count(),
-                'total_winners': Winner.objects.count(),
-                'today_winners': Winner.objects.filter(selected_at__date=today).count(),
-                'avg_per_day': round(Winner.objects.count() / 30, 1) if Winner.objects.count() > 0 else 0,
+                'weekly_winners': winners.filter(selected_at__gte=week_ago).count(),
+                'monthly_winners': winners.filter(selected_at__gte=month_ago).count(),
+                'total_winners': winners.count(),
+                'today_winners': winners.filter(selected_at__date=today).count(),
+                'avg_per_day': round(winners.count() / 30, 1) if winners.count() > 0 else 0,
             }
             
             # Viloyatlar bo'yicha statistika
-            region_stats = SMSAttempt.objects.filter(is_successful=True)\
-                .values('region')\
-                .annotate(total=Count('id'))\
-                .order_by('-total')
+            region_stats = []
+            for winner in winners:
+                region = self.get_region_for_phone(winner.phone_number)
+                
+                # Mavjud regionni topamiz yoki yangisini qo'shamiz
+                found = False
+                for reg_stat in region_stats:
+                    if reg_stat['region'] == region:
+                        reg_stat['total'] += 1
+                        found = True
+                        break
+                
+                if not found:
+                    region_stats.append({
+                        'region': region,
+                        'total': 1
+                    })
+            
+            # Tartiblash
+            region_stats = sorted(region_stats, key=lambda x: x['total'], reverse=True)
             
             # Haftalik va oylik ma'lumotlar
             weekly_data = self.get_time_series_data(7)
             monthly_data = self.get_time_series_data(30)
             
             # Oxirgi g'oliblar
-            recent_winners = Winner.objects.select_related('promo_code')\
-                .order_by('-selected_at')[:20]\
-                .values('id', 'phone_number', 'selected_at', 'promo_code__code')
+            recent_winners = winners.select_related('promo_code')[:20].values(
+                'id', 'phone_number', 'selected_at', 'promo_code__code'
+            )
             
-            return JsonResponse({
+            return Response({
                 'stats': stats,
-                'region_stats': list(region_stats),
+                'region_stats': region_stats,
                 'weekly_data': weekly_data,
                 'monthly_data': monthly_data,
                 'recent_winners': list(recent_winners),
@@ -81,9 +102,10 @@ class RandomStatisticsAPI(APIView):
             
         except Exception as e:
             logger.error(f"Random statistics error: {str(e)}")
-            return JsonResponse({'error': 'Statistika olishda xatolik'}, status=500)
+            return Response({'error': 'Statistika olishda xatolik'}, status=500)
     
     def get_time_series_data(self, days):
+        """Vaqt seriyasi ma'lumotlari"""
         data = []
         for i in range(days):
             date = timezone.now().date() - timedelta(days=i)
@@ -93,6 +115,56 @@ class RandomStatisticsAPI(APIView):
                 'count': count
             })
         return list(reversed(data))
+    
+    def get_region_for_phone(self, phone):
+        """📱 Telefon raqami uchun taxminiy viloyatni aniqlash (mobil kod asosida)"""
+        regions = {
+            # 🏙 Toshkent shahri va viloyati
+            '90': 'Toshkent', '91': 'Toshkent', '93': 'Toshkent',
+            '94': 'Toshkent', '95': 'Toshkent', '97': 'Toshkent', '99': 'Toshkent',
+            '98': 'Toshkent', '33': 'Toshkent',  # Humans ham asosan Toshkentda
+
+            # 📍 Samarqand
+            '93': 'Samarqand', '97': 'Samarqand', '99': 'Samarqand',
+
+            # 📍 Farg‘ona
+            '93': 'Farg‘ona', '97': 'Farg‘ona', '99': 'Farg‘ona',
+
+            # 📍 Andijon
+            '93': 'Andijon', '97': 'Andijon', '99': 'Andijon',
+
+            # 📍 Namangan
+            '93': 'Namangan', '97': 'Namangan',
+
+            # 📍 Buxoro
+            '90': 'Buxoro', '97': 'Buxoro', '99': 'Buxoro',
+
+            # 📍 Navoiy
+            '97': 'Navoiy', '99': 'Navoiy',
+
+            # 📍 Qashqadaryo
+            '93': 'Qashqadaryo', '97': 'Qashqadaryo', '99': 'Qashqadaryo',
+
+            # 📍 Surxondaryo
+            '97': 'Surxondaryo', '93': 'Surxondaryo', '99': 'Surxondaryo',
+
+            # 📍 Jizzax
+            '97': 'Jizzax', '93': 'Jizzax', '99': 'Jizzax',
+
+            # 📍 Sirdaryo
+            '97': 'Sirdaryo', '93': 'Sirdaryo', '99': 'Sirdaryo',
+
+            # 📍 Xorazm
+            '90': 'Xorazm', '93': 'Xorazm', '97': 'Xorazm', '99': 'Xorazm',
+
+            # 📍 Qoraqalpog‘iston
+            '90': 'Qoraqalpog‘iston', '97': 'Qoraqalpog‘iston', '99': 'Qoraqalpog‘iston'
+        }
+
+        if phone and len(phone) >= 5:
+            phone_code = phone[3:5]
+            return regions.get(phone_code, "Noma'lum")
+        return "Noma'lum"
 
 class DeleteWinnerAPI(APIView):
     def post(self, request):
