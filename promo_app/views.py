@@ -619,15 +619,15 @@ class RandomPhoneView(APIView):
             from datetime import date
             from django.utils import timezone
 
-            # 📅 Sana filtri — 2025-yil 18-sentabrdan keyingi (shu kundan boshlab hozirgacha)
-            start_date = date(2025, 9, 25)
+            # 📅 Sana filtri — 2025-yil 25-sentabrdan keyingi (shu kundan boshlab hozirgacha)
+            start_date = date(2025, 9, 30)
             
             today = timezone.now().date()
 
             # ✅ Faqat 18-sentabrdan KEYINGI (ya'ni 19 va undan keyingi) ma'lumotlarni oladi
             successful_attempts = SMSAttempt.objects.filter(
                 is_successful=True,
-                created_at__date__gt=start_date,   # > 18-sentabr
+                created_at__date__gte=start_date,   # > 18-sentabr
                 created_at__date__lte=today        # <= bugun
             ).exclude(phone_number='').exclude(phone_number__isnull=True)
 

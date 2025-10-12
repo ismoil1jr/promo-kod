@@ -4,6 +4,7 @@ import string
 from datetime import datetime, timedelta
 from .models import PromoCode, SMSAttempt
 from django.utils import timezone
+from django.conf import settings
 
 class PromoCodeService:
     """Promo kod bilan ishlash uchun servis"""
